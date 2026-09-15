@@ -22,7 +22,7 @@ geode::Result<LevelIdentity> getLevelIdentity(GJGameLevel* level) {
   auto bytes = std::span(reinterpret_cast<uint8_t const*>(content.data()), content.size());
   return geode::Ok(LevelIdentity{
     static_cast<int>(level->m_levelID),
-    level->m_levelRev,
+    level->m_levelVersion,
     level->m_levelString,
     calculateHash(bytes),
   });
