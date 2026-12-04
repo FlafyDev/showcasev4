@@ -21,7 +21,7 @@ class Client {
   arc::Future<geode::Result<bool>> observe(LevelIdentity level);
   arc::Future<geode::Result<>> upload(LevelIdentity level);
   arc::Future<geode::Result<ReplayViews>> listReplays(std::string hash);
-  arc::Future<geode::Result<geode::ByteVector>> replayData(std::string hash, std::string id);
+  arc::Future<geode::Result<AcceptedReplay>> replay(std::string hash, std::string id);
   arc::Future<geode::Result<>> submit(std::string hash, geode::ByteVector replay);
   arc::Future<geode::Result<>> vote(std::string hash, std::string replayID, int value);
   arc::Future<geode::Result<>> report(Report report);
@@ -35,6 +35,7 @@ class Client {
   arc::Future<geode::utils::web::WebRequest> request() const;
   static geode::Result<> expectSuccess(geode::utils::web::WebResponse const& response);
   static geode::Result<bool> parseObserve(geode::utils::web::WebResponse const& response);
+  static geode::Result<AcceptedReplay> parseReplay(geode::utils::web::WebResponse const& response);
   static geode::Result<ReplayViews> parseReplayList(geode::utils::web::WebResponse const& response);
   static geode::Result<std::vector<ReplaySummary>> parseReplayArray(matjson::Value const& json);
 };

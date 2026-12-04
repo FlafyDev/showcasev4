@@ -17,13 +17,19 @@ namespace showcase {
 
 std::unique_ptr<ReplaySession> ReplaySession::queued_session;
 
-ReplaySession::ReplaySession(Replay replay, bool autoPlayEnabled,
-  bool inputVisualizerEnabled, bool ghostEnabled)
-  : m_replay(std::move(replay)),
+ReplaySession::ReplaySession(
+  AcceptedReplay replay, bool autoPlayEnabled, bool inputVisualizerEnabled, bool ghostEnabled)
+  : m_replay(std::move(replay.replay)),
+    m_trajectory(std::move(replay.trajectory)),
     m_autoPlay(AutoPlayDriver(this, autoPlayEnabled)),
     m_inputVisualizer(InputVisualizerDriver(this, inputVisualizerEnabled)),
     m_ghost(GhostDriver(this, ghostEnabled)),
     m_seeker(SeekerDriver(this, true)) {}
+
+void ReplaySession::attach(PlayLayer* playLayer) {
+  m_playLayer = playLayer;
+  m_ghost.attach();
+}
 
 void ReplaySession::queue(std::unique_ptr<ReplaySession> session) {
   queued_session = std::move(session);

@@ -271,7 +271,7 @@ CCNode* ReplayPopupView::buildControls(CCSize size) {
       CCMenuItemToggler::create(controlToggleSprite(index, false), controlToggleSprite(index, true),
         this, index == 0 ? menu_selector(ReplayPopupView::onToggleGhost) : nullptr);
     button->toggle(index == 2);
-    button->setEnabled(index == 2);
+    button->setEnabled(index != 1);
     button->setScale(.72f);
     button->setTag(index);
     button->setID(fmt::format("control-toggle-{}"_spr, index));
@@ -442,6 +442,13 @@ void ReplayPopupView::showReplays(
     return;
   }
   m_selected = std::min(selected, m_replays.size() - 1);
+
+  auto ghost = m_controlButtons[0];
+  bool hasTrajectory = m_replays[m_selected].hasTrajectory;
+  if (!hasTrajectory) ghost->toggle(false);
+  ghost->setEnabled(hasTrajectory);
+  m_offset->setVisible(ghost->isToggled());
+
   if (m_list) m_list->removeFromParent();
 
   m_list = container(m_replayPanel->getContentSize() - CCSize{10.f, 10.f});

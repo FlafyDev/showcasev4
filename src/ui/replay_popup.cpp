@@ -4,7 +4,6 @@
 #include "managers/auth.hpp"
 #include "managers/client.hpp"
 #include "managers/session.hpp"
-#include "utils/gdr2_decode.hpp"
 
 using namespace geode::prelude;
 
@@ -119,8 +118,8 @@ void ReplayPopup::playReplay(size_t index) {
   auto replayID = m_view->replays()[index].id;
 
   m_downloadRequest.spawn("Showcase replay download",
-    Client::get().replayData(m_identity.hash, replayID),
-    [this, replayID](Result<ByteVector> result) {
+    Client::get().replay(m_identity.hash, replayID),
+    [this, replayID](Result<AcceptedReplay> result) {
       if (result.isErr()) {
         log::warn("Replay {} for level content {} download failed: {}", replayID, m_identity.hash,
           result.unwrapErr());
@@ -128,16 +127,9 @@ void ReplayPopup::playReplay(size_t index) {
         return;
       }
 
-      auto bytes = std::move(result).unwrap();
-      auto decoded = gdr2Decode(bytes);
-      if (decoded.isErr()) {
-        log::warn("Replay {} for level content {} decode failed: {}", replayID, m_identity.hash,
-          decoded.unwrapErr());
-        Notification::create("Failed to decode replay data", NotificationIcon::Error)->show();
-        return;
-      }
+      auto replay = std::move(result).unwrap();
 
-      ReplaySession::queue(std::make_unique<ReplaySession>(std::move(decoded).unwrap(),
+      ReplaySession::queue(std::make_unique<ReplaySession>(std::move(replay),
         m_view->autoPlayEnabled(), m_view->inputVisualizerEnabled(), m_view->ghostEnabled()));
 
       auto play = m_playLevel;

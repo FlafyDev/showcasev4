@@ -92,10 +92,11 @@ class $modify(ShowcaseReplayBaseLayer, GJBaseGameLayer) {
     GJBaseGameLayer::update(dt);
 
     session = ReplaySession::get();
-    if (static_cast<GJBaseGameLayer*>(PlayLayer::get()) == this && session &&
-        session->seeker().targetCaptured()) {
+    if (static_cast<GJBaseGameLayer*>(PlayLayer::get()) != this || !session) return;
+    if (session->seeker().targetCaptured()) {
       session->seeker().endSeek();
     }
+    session->ghost().render(dt);
   }
 
   void handleButton(bool down, int button, bool playerOne) {
@@ -112,6 +113,7 @@ class $modify(ShowcaseReplayBaseLayer, GJBaseGameLayer) {
     if (!session) return;
 
     auto tick = replayTick(this);
+    session->ghost().update(tick);
 
     if (auto& seeker = session->seeker(); session->seeker().reachedSeekingTarget()) {
       seeker.captureTarget();

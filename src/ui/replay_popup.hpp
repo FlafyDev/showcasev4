@@ -4,6 +4,7 @@
 #include <Geode/ui/Popup.hpp>
 
 #include "models/level.hpp"
+#include "models/replay.hpp"
 #include "ui/replay_popup_view.hpp"
 
 #include <functional>
@@ -26,7 +27,7 @@ class ReplayPopup final : public geode::Popup {
   std::function<void()> m_playLevel;
   geode::async::TaskHolder<geode::Result<ReplayViews>> m_listRequest;
   geode::async::TaskHolder<geode::Result<>> m_actionRequest;
-  geode::async::TaskHolder<geode::Result<geode::ByteVector>> m_downloadRequest;
+  geode::async::TaskHolder<geode::Result<AcceptedReplay>> m_downloadRequest;
   bool m_loading = false;
 
   void selectView(std::string view);

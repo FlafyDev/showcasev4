@@ -1,10 +1,10 @@
 #include "client.hpp"
 
 #include "auth.hpp"
+#include "utils/gdr2_decode.hpp"
+#include "utils/trajectory_decode.hpp"
 
 #include <Geode/utils/base64.hpp>
-
-#include <chrono>
 
 using namespace geode::prelude;
 
@@ -46,6 +46,30 @@ Result<bool> Client::parseObserve(web::WebResponse const& response) {
   return Ok(needsContent.unwrap());
 }
 
+Result<AcceptedReplay> Client::parseReplay(web::WebResponse const& response) {
+  if (auto status = expectSuccess(response); status.isErr()) return Err(status.unwrapErr());
+
+  // GDR2 length (u32 little-endian), GDR2, then TRJ3 when the replay has a trajectory.
+  auto data = response.data();
+  std::span<uint8_t const> bytes = data;
+  if (bytes.size() < 4) return Err("Invalid server response");
+
+  size_t length = bytes[0] | bytes[1] << 8 | bytes[2] << 16 | size_t(bytes[3]) << 24;
+  if (bytes.size() - 4 < length) return Err("Invalid server response");
+
+  auto replay = gdr2Decode(bytes.subspan(4, length));
+  if (replay.isErr()) return Err(replay.unwrapErr());
+
+  AcceptedReplay accepted{std::move(replay).unwrap()};
+
+  if (auto rest = bytes.subspan(4 + length); !rest.empty()) {
+    auto trajectory = trajectoryDecode(rest);
+    if (trajectory.isOk()) accepted.trajectory = std::move(trajectory).unwrap();
+    else log::warn("Ignoring invalid trajectory: {}", trajectory.unwrapErr());
+  }
+  return Ok(std::move(accepted));
+}
+
 Result<std::vector<ReplaySummary>> Client::parseReplayArray(matjson::Value const& json) {
   if (!json.isArray()) return Err("Invalid server response");
 
@@ -57,8 +81,9 @@ Result<std::vector<ReplaySummary>> Client::parseReplayArray(matjson::Value const
     auto downvotes = value.get("downvotes");
     auto userCoins = value.get("user_coins");
     auto createdAt = value.get("created_at");
+    auto hasTrajectory = value.get("has_trajectory");
     if (id.isErr() || score.isErr() || upvotes.isErr() || downvotes.isErr() || userCoins.isErr() ||
-        createdAt.isErr()) {
+        createdAt.isErr() || hasTrajectory.isErr()) {
       return Err("Invalid replay list entry");
     }
 
@@ -67,10 +92,11 @@ Result<std::vector<ReplaySummary>> Client::parseReplayArray(matjson::Value const
     auto parsedUpvotes = upvotes.unwrap().asInt();
     auto parsedDownvotes = downvotes.unwrap().asInt();
     auto parsedCreatedAt = createdAt.unwrap().asString();
+    auto parsedHasTrajectory = hasTrajectory.unwrap().asBool();
     if (parsedID.isErr() || parsedID.unwrap().empty() || parsedScore.isErr() ||
         parsedUpvotes.isErr() || parsedUpvotes.unwrap() < 0 || parsedDownvotes.isErr() ||
         parsedDownvotes.unwrap() < 0 || parsedCreatedAt.isErr() ||
-        parsedCreatedAt.unwrap().empty()) {
+        parsedCreatedAt.unwrap().empty() || parsedHasTrajectory.isErr()) {
       return Err("Invalid replay list entry");
     }
 
@@ -92,6 +118,7 @@ Result<std::vector<ReplaySummary>> Client::parseReplayArray(matjson::Value const
       parsedDownvotes.unwrap(),
       static_cast<int>(parsedCoins),
       parsedCreatedAt.unwrap(),
+      parsedHasTrajectory.unwrap(),
     });
   }
 
@@ -148,16 +175,16 @@ arc::Future<Result<>> Client::upload(LevelIdentity level) {
 }
 
 arc::Future<Result<ReplayViews>> Client::listReplays(std::string hash) {
-  auto response = co_await (co_await request()).get(std::string(origin) + "/v4/levels/" + hash + "/replays");
+  auto response =
+    co_await (co_await request()).get(std::string(origin) + "/v4/levels/" + hash + "/replays");
   co_return parseReplayList(response);
 }
 
-arc::Future<Result<ByteVector>> Client::replayData(std::string hash, std::string id) {
+arc::Future<Result<AcceptedReplay>> Client::replay(std::string hash, std::string id) {
   auto response = co_await (co_await request())
                     .header("Cache-Control", "no-cache")
-                    .get(std::string(origin) + "/v4/levels/" + hash + "/replays/" + id + "/data");
-  if (auto status = expectSuccess(response); status.isErr()) co_return Err(status.unwrapErr());
-  co_return Ok(response.data());
+                    .get(std::string(origin) + "/v4/levels/" + hash + "/replays/" + id);
+  co_return parseReplay(response);
 }
 
 arc::Future<Result<>> Client::submit(std::string hash, ByteVector replay) {

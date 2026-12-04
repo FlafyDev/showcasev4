@@ -6,7 +6,6 @@
 #include "managers/session.hpp"
 #include "models/level.hpp"
 #include "ui/replay_popup.hpp"
-#include "utils/gdr2_decode.hpp"
 
 using namespace geode::prelude;
 
@@ -15,8 +14,8 @@ namespace showcase {
 class $modify(ShowcaseLevelInfoLayer, LevelInfoLayer) {
   struct Fields {
     async::TaskHolder<Result<ReplayViews>> m_replayListRequest;
-    async::TaskHolder<Result<ByteVector>> m_replayDownloadRequest;
-    std::optional<Replay> m_recommendedReplay;
+    async::TaskHolder<Result<AcceptedReplay>> m_replayDownloadRequest;
+    std::optional<AcceptedReplay> m_recommendedReplay;
   };
 
   bool init(GJGameLevel* level, bool challenge) {
@@ -58,12 +57,9 @@ class $modify(ShowcaseLevelInfoLayer, LevelInfoLayer) {
 
           auto replayID = replays.unwrap().recommended.front().id;
           m_fields->m_replayDownloadRequest.spawn("Showcase preload recommended replay",
-            Client::get().replayData(hash, std::move(replayID)),
-            [this](Result<ByteVector> replayData) {
-              if (!isRunning() || replayData.isErr()) return;
-
-              auto replay = gdr2Decode(replayData.unwrap());
-              if (replay.isOk()) {
+            Client::get().replay(hash, std::move(replayID)),
+            [this](Result<AcceptedReplay> replay) {
+              if (isRunning() && replay.isOk()) {
                 m_fields->m_recommendedReplay.emplace(std::move(replay).unwrap());
               }
             });
@@ -75,7 +71,8 @@ class $modify(ShowcaseLevelInfoLayer, LevelInfoLayer) {
 
   void onPlay(CCObject* sender) {
     if (!ReplaySession::hasQueued() && m_fields->m_recommendedReplay.has_value()) {
-      ReplaySession::queue(std::make_unique<ReplaySession>(std::move(m_fields->m_recommendedReplay.value()), false, false, false));
+      ReplaySession::queue(std::make_unique<ReplaySession>(
+        std::move(m_fields->m_recommendedReplay.value()), false, false, false));
       m_fields->m_recommendedReplay.reset();
     }
 

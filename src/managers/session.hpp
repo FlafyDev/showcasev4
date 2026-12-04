@@ -7,17 +7,18 @@
 #include "managers/drivers/ghost_driver.hpp"
 #include "managers/drivers/input_visualizer_driver.hpp"
 #include "managers/drivers/seeker_driver.hpp"
+#include "models/replay.hpp"
+
+#include <optional>
 
 namespace showcase {
 
 class ReplaySession {
  public:
-  explicit ReplaySession(Replay replay, bool autoPlayEnabled,
-    bool inputVisualizerEnabled, bool ghostEnabled);
+  explicit ReplaySession(AcceptedReplay replay, bool autoPlayEnabled, bool inputVisualizerEnabled,
+    bool ghostEnabled);
 
-  void attach(PlayLayer* playLayer) {
-    m_playLayer = playLayer;
-  };
+  void attach(PlayLayer* playLayer);
 
   static ReplaySession* get();
   static void queue(std::unique_ptr<ReplaySession> session);
@@ -64,6 +65,7 @@ class ReplaySession {
   static std::unique_ptr<ReplaySession> queued_session;
   PlayLayer* m_playLayer = nullptr;
   Replay m_replay;
+  std::optional<Trajectory> m_trajectory;
 
   AutoPlayDriver m_autoPlay;
   InputVisualizerDriver m_inputVisualizer;
