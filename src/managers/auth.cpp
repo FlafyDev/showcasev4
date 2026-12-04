@@ -1,6 +1,6 @@
 #include "auth.hpp"
 
-#include <argon/argon.hpp>
+#include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
 
@@ -25,10 +25,7 @@ void AuthManager::authenticate() {
 
   clearAccount();
 
-  auto authentication = argon::startAuth({
-    .account = account,
-    .forceStrong = true,
-  });
+  auto authentication = argon::startAuth();
 
   m_authentication.spawn("Showcase account authentication", std::move(authentication),
     [this, account = std::move(account)](Result<std::string> result) {
@@ -40,6 +37,21 @@ void AuthManager::authenticate() {
       setAccount({account.accountId, std::move(result).unwrap()});
       log::debug("Showcase authenticated account {}", account.accountId);
     });
+}
+
+arc::Future<std::optional<AccountAuth>> AuthManager::refreshedAccount() {
+  auto current = account();
+  if (!current) co_return std::nullopt;
+
+  // Argon tokens are short-lived. startAuth returns Argon's cached token and
+  // only re-authenticates when it has expired, so calling it per request is cheap.
+  auto token = co_await argon::startAuth();
+  if (token.isErr()) co_return std::nullopt;
+
+  current->token = std::move(token).unwrap();
+  setAccount(*current);
+
+  co_return current;
 }
 
 bool AuthManager::hasAccount() const {

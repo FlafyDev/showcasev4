@@ -51,12 +51,20 @@ if [[ "${SHOWCASE_RECONFIGURE:-0}" != 1 && "$no_cache" != true \
     configure=false
 fi
 
+# No more profiles
+game_exe="${SHOWCASE_GD_EXE:-$project_dir/../../local/game/GeometryDash.exe}"
+export XDG_DATA_HOME="$build_dir/cli-data"
+mkdir -p "$XDG_DATA_HOME/Geode" "$(dirname "$game_exe")/geode/mods"
+printf '{"current-profile":"build","profiles":[{"name":"build","gd-path":"%s","platform":"win"}],"templates":[],"default-developer":null,"sdk-nightly":false,"sdk-version":null,"index-token":null,"index-url":"https://api.geode-sdk.org"}\n' \
+    "$game_exe" > "$XDG_DATA_HOME/Geode/config.json"
+
 if [[ "$configure" == true ]]; then
     cmake -S "$project_dir" -B "$build_dir" -G Ninja \
         -DCMAKE_BUILD_TYPE="$build_type" \
         -DSKIP_BUILDING_CODEGEN=OFF \
         "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DHEADLESSGD_NATIVE_TOOLCHAIN=ON;-DCMAKE_C_COMPILER=$host_cc;-DCMAKE_CXX_COMPILER=$host_cxx" \
         -DCMAKE_TRY_COMPILE_CONFIGURATION=Release \
+        -DFMT_MODULE=OFF \
         -DGEODE_DONT_INSTALL_MODS=ON \
         "-DSHOWCASE_API_ORIGIN=$api_origin" \
         -DCMAKE_MAKE_PROGRAM="$ninja" \

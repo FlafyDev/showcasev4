@@ -18,6 +18,8 @@ class AuthManager {
   void authenticate();
   bool hasAccount() const;
   std::optional<AccountAuth> account() const;
+  // The account with a currently valid Argon token; use before each request.
+  arc::Future<std::optional<AccountAuth>> refreshedAccount();
 
  private:
   AuthManager() = default;

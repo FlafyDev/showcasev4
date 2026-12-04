@@ -15,15 +15,15 @@ Client& Client::get() {
   return instance;
 }
 
-web::WebRequest Client::request() const {
-  auto result = web::WebRequest().timeout(std::chrono::seconds(30));
+arc::Future<web::WebRequest> Client::request() const {
+  auto result = web::WebRequest().timeout(asp::Duration::fromSecs(30));
 
-  if (auto account = AuthManager::get().account()) {
+  if (auto account = co_await AuthManager::get().refreshedAccount()) {
     result.header("Authorization", "Bearer " + account->token);
     result.header("X-Argon-Account-ID", fmt::format("{}", account->accountID));
   }
 
-  return result;
+  co_return result;
 }
 
 Result<> Client::expectSuccess(web::WebResponse const& response) {
@@ -130,7 +130,7 @@ Result<ReplayViews> Client::parseReplayList(web::WebResponse const& response) {
 }
 
 arc::Future<Result<bool>> Client::observe(LevelIdentity level) {
-  auto response = co_await request()
+  auto response = co_await (co_await request())
                     .bodyJSON(matjson::makeObject({
                       {"level_id", level.id},
                       {"revision", level.revision},
@@ -141,19 +141,19 @@ arc::Future<Result<bool>> Client::observe(LevelIdentity level) {
 }
 
 arc::Future<Result<>> Client::upload(LevelIdentity level) {
-  auto response = co_await request()
+  auto response = co_await (co_await request())
                     .bodyString(level.encoded)
                     .put(std::string(origin) + "/v4/levels/" + level.hash + "/content");
   co_return expectSuccess(response);
 }
 
 arc::Future<Result<ReplayViews>> Client::listReplays(std::string hash) {
-  auto response = co_await request().get(std::string(origin) + "/v4/levels/" + hash + "/replays");
+  auto response = co_await (co_await request()).get(std::string(origin) + "/v4/levels/" + hash + "/replays");
   co_return parseReplayList(response);
 }
 
 arc::Future<Result<ByteVector>> Client::replayData(std::string hash, std::string id) {
-  auto response = co_await request()
+  auto response = co_await (co_await request())
                     .header("Cache-Control", "no-cache")
                     .get(std::string(origin) + "/v4/levels/" + hash + "/replays/" + id + "/data");
   if (auto status = expectSuccess(response); status.isErr()) co_return Err(status.unwrapErr());
@@ -162,7 +162,7 @@ arc::Future<Result<ByteVector>> Client::replayData(std::string hash, std::string
 
 arc::Future<Result<>> Client::submit(std::string hash, ByteVector replay) {
   auto response =
-    co_await request()
+    co_await (co_await request())
       .bodyJSON(matjson::makeObject({
         {"content_hash", hash},
         {"replay_base64", utils::base64::encode(replay, utils::base64::Base64Variant::Normal)},
@@ -173,7 +173,7 @@ arc::Future<Result<>> Client::submit(std::string hash, ByteVector replay) {
 
 arc::Future<Result<>> Client::vote(std::string hash, std::string replayID, int value) {
   auto response =
-    co_await request()
+    co_await (co_await request())
       .bodyJSON(matjson::makeObject({{"vote", value}}))
       .put(std::string(origin) + "/v4/levels/" + hash + "/replays/" + replayID + "/vote");
   co_return expectSuccess(response);
@@ -193,7 +193,7 @@ arc::Future<Result<>> Client::report(Report report) {
     }));
   }
 
-  auto response = co_await request()
+  auto response = co_await (co_await request())
                     .bodyJSON(matjson::makeObject({
                       {"session_id", report.session.sessionID},
                       {"level_id", report.session.levelID},
@@ -207,7 +207,7 @@ arc::Future<Result<>> Client::report(Report report) {
 }
 
 arc::Future<Result<>> Client::crashReport(std::string revision, std::string log) {
-  auto response = co_await request()
+  auto response = co_await (co_await request())
                     .bodyJSON(matjson::makeObject({
                       {"mod_revision", std::move(revision)},
                       {"log", std::move(log)},

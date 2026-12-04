@@ -36,12 +36,19 @@ bool isValidLevel(GJBaseGameLayer const* layer) {
          !layer->m_level->m_levelNotDownloaded && !layer->m_isPlatformer;
 }
 
+// A run from a Start Pos (the game's "Testmode") does not start at the beginning of the level.
+// Showcase verifies every replay from the beginning, so such runs are never accepted.
+bool startsFromStartPos(GJBaseGameLayer const* layer) {
+  return layer->m_startPosObject != nullptr || layer->m_isTestMode;
+}
+
 bool shouldRecord(GJBaseGameLayer const* layer) {
   auto* session = ReplaySession::get();
   bool autoPlaying = session && session->autoPlay().enabled();
 
   return Mod::get()->getSettingValue<bool>("auto-submit") && !autoPlaying &&
-         AuthManager::get().hasAccount() && isValidLevel(layer) && !layer->m_isPracticeMode;
+         AuthManager::get().hasAccount() && isValidLevel(layer) && !layer->m_isPracticeMode &&
+         !startsFromStartPos(layer);
 }
 
 bool shouldReport(GJBaseGameLayer const* layer) {
@@ -123,11 +130,11 @@ class $modify(ShowcaseReplayPlayLayer, PlayLayer) {
     std::unique_ptr<ReplaySession> m_replaySession;
   };
 
-  bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+  bool init(GJGameLevel* level, bool dontCreateObjects) {
     ReportManager::get().terminateSession();
     RecorderManager::get().clear();
 
-    if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
     m_fields->m_replaySession = ReplaySession::takeQueued();
     if (auto* session = m_fields->m_replaySession.get()) {
@@ -177,12 +184,16 @@ class $modify(ShowcaseReplayPlayLayer, PlayLayer) {
     PlayLayer::resetLevel();
     ReportManager::get().startSegment(replayTick(this), m_isPracticeMode);
 
-    // `shouldRecord` checks !practice_mode, so it restarts the recording only when starting from
-    // the beginning.
+    // `shouldRecord` checks practice mode and Start Pos, so it restarts the recording only when
+    // starting from the beginning.
     if (shouldRecord(this)) {
       // For now, I don't want to apply a seed (when recording) without proper acknowledgement from
       // the user that a seed is being set.
       RecorderManager::get().start(generateRandomUInt32() & std::numeric_limits<int32_t>::max());
+    } else {
+      // An earlier attempt's recording must not continue into a run that is not recorded
+      // (for example after switching to a Start Pos).
+      RecorderManager::get().clear();
     }
 
     if (auto* session = m_fields->m_replaySession.get()) {

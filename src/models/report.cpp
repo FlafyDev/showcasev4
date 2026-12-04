@@ -1,6 +1,5 @@
 #include "report.hpp"
 
-#include <hash.hpp>
 
 namespace showcase {
 

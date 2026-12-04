@@ -1,6 +1,6 @@
 #include "level.hpp"
 
-#include <hash.hpp>
+#include <Geode/utils/crypto.hpp>
 
 namespace showcase {
 
@@ -24,7 +24,7 @@ geode::Result<LevelIdentity> getLevelIdentity(GJGameLevel* level) {
     static_cast<int>(level->m_levelID),
     level->m_levelVersion,
     level->m_levelString,
-    calculateHash(bytes),
+    geode::sha256(bytes).toString(),
   });
 }
 

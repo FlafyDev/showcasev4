@@ -5,9 +5,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/Dirs.hpp>
 
-#include <filesystem>
-#include <fstream>
-#include <iterator>
+#include <asp/fs.hpp>
+
 #include <optional>
 
 using namespace geode::prelude;
@@ -19,28 +18,26 @@ constexpr size_t MAX_CRASH_LOG_BYTES = 1024 * 1024;
 constexpr char INSTALLED_MODS_HEADER[] = "== Installed Mods ==";
 
 struct CrashLog {
-  std::filesystem::path path;
-  std::filesystem::file_time_type modified;
-  uintmax_t size;
+  asp::fs::Path path;
+  asp::SystemTime modified;
+  uint64_t size;
 };
 
 std::optional<CrashLog> latestCrashLog() {
-  std::error_code error;
-  auto directory = dirs::getCrashlogsDir();
+  auto entries = asp::fs::iterDir(dirs::getCrashlogsDir());
+  if (!entries) return std::nullopt;
+
   std::optional<CrashLog> latest;
+  for (auto entry : entries.unwrap()) {
+    if (!entry || !entry.unwrap().isFile()) continue;
+    auto path = std::move(entry).unwrap().path;
 
-  for (std::filesystem::directory_iterator iterator(directory, error), end;
-    !error && iterator != end; iterator.increment(error)) {
-    if (!iterator->is_regular_file(error) || error) continue;
-
-    auto modified = iterator->last_write_time(error);
-    if (error) continue;
-
-    auto size = iterator->file_size(error);
-    if (error) continue;
+    auto metadata = asp::fs::metadata(path);
+    if (!metadata || !metadata.unwrap().modifiedAt) continue;
+    auto modified = *metadata.unwrap().modifiedAt;
 
     if (!latest || modified > latest->modified) {
-      latest = CrashLog{iterator->path(), modified, size};
+      latest = CrashLog{std::move(path), modified, metadata.unwrap().size};
     }
   }
 
@@ -64,7 +61,7 @@ void CrashLogManager::checkLatest() {
   auto latestLog = latestCrashLog();
   if (!latestLog) return;
 
-  auto logIdentifier = latestLog->path.filename();
+  auto logIdentifier = std::string(latestLog->path.filename().value_or(""));
   if (Mod::get()->getSavedValue<std::string>("checked-crash-log") == logIdentifier) return;
   Mod::get()->setSavedValue("checked-crash-log", logIdentifier);
 
@@ -72,10 +69,9 @@ void CrashLogManager::checkLatest() {
     return;
   }
 
-  std::ifstream input(latestLog->path, std::ios::binary);
-  if (!input) return;
-
-  std::string contents(std::istreambuf_iterator<char>(input), {});
+  auto read = asp::fs::readToString(latestLog->path);
+  if (!read) return;
+  auto contents = std::move(read).unwrap();
   if (!referencesShowcase(contents)) return;
 
   async::spawn(Client::get().crashReport(Mod::get()->getVersion().toVString(), std::move(contents)),

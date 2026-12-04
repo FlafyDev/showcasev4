@@ -260,7 +260,7 @@ void SeekerDriver::captureTarget() {
 
   if (auto* checkpoint = playLayer->createCheckpoint()) {
     playLayer->storeCheckpoint(checkpoint);
-    playLayer->m_currentCheckpoint = checkpoint;
+    playLayer->m_lastSavedCheckpoint = checkpoint;
     m_targetCaptured = true;
   }
 }

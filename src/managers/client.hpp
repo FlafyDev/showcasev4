@@ -32,7 +32,7 @@ class Client {
   Client(Client const&) = delete;
   Client& operator=(Client const&) = delete;
 
-  geode::utils::web::WebRequest request() const;
+  arc::Future<geode::utils::web::WebRequest> request() const;
   static geode::Result<> expectSuccess(geode::utils::web::WebResponse const& response);
   static geode::Result<bool> parseObserve(geode::utils::web::WebResponse const& response);
   static geode::Result<ReplayViews> parseReplayList(geode::utils::web::WebResponse const& response);

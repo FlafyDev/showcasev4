@@ -32,17 +32,14 @@ add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
 target_include_directories(${PROJECT_NAME} PUBLIC src)
 
-CPMAddPackage("gh:GlobedGD/argon@1.5.1")
 CPMAddPackage(
     NAME GDReplayFormat
     GITHUB_REPOSITORY maxnut/GDReplayFormat
     GIT_TAG 2a0ca3cff9b1d16863037a464da5fe27c28a5823
     DOWNLOAD_ONLY YES
 )
-target_sources(${PROJECT_NAME} PRIVATE $ENV{GEODE_SDK}/loader/hash/hash.cpp)
-target_include_directories(${PROJECT_NAME} PRIVATE $ENV{GEODE_SDK}/loader/hash)
 target_include_directories(${PROJECT_NAME} PRIVATE ${GDReplayFormat_SOURCE_DIR}/include)
-target_link_libraries(${PROJECT_NAME} geode-sdk argon)
+target_link_libraries(${PROJECT_NAME} geode-sdk)
 
 # Set up dependencies, resources, and link Geode.
 setup_geode_mod(${PROJECT_NAME})
