@@ -1,3 +1,8 @@
+# v4.0.0-beta.5
+
+- Upgrade to Geometry Dash 2.2091, Geode v6.1.0, and Argon v2
+- Runs that start from a Start Pos will not be submitted 
+
 # v4.0.0-beta.2
 
 - Seek a level (with at least 1 Showcase replay) by pressing the progress bar while paused
