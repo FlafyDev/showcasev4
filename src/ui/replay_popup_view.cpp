@@ -384,35 +384,29 @@ CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySumm
   auto shade = compactPanel(face->getContentSize(), {0, 0, 0});
   shade->setOpacity(95);
   pressed->addChildAtPosition(shade, Anchor::Center);
-  auto selector = CCMenuItemSprite::create(container(face->getContentSize()), pressed, this,
-    menu_selector(ReplayPopupView::onSelectReplay));
-  selector->setTag(static_cast<int>(index));
-  selector->setID(fmt::format("replay-select-button-{}"_spr, index));
-  selector->setPosition({faceWidth / 2.f, centerY});
-  menu->addChild(selector);
-
-  auto voteMenu = CCMenu::create();
-  voteMenu->setID(fmt::format("replay-vote-menu-{}"_spr, index));
-  configureLocalMenu(voteMenu, row->getContentSize() - CCSize{6.f, 2.f},
-    {row->getContentWidth() / 2.f, row->getContentHeight() / 2.f});
-  voteMenu->setTouchPriority(menu->getTouchPriority() - 1);
 
   auto upvote = CCMenuItemSprite::create(voteSprite(replay.upvotes, true),
     voteSprite(replay.upvotes, true), this, menu_selector(ReplayPopupView::onVote));
   upvote->setTag(kUpvoteTag + static_cast<int>(index));
   upvote->setID(fmt::format("replay-upvote-button-{}"_spr, index));
   upvote->setPosition({faceWidth - 84.f, centerY});
-  voteMenu->addChild(upvote);
+  menu->addChild(upvote, 0);
 
   auto downvote = CCMenuItemSprite::create(voteSprite(replay.downvotes, false),
     voteSprite(replay.downvotes, false), this, menu_selector(ReplayPopupView::onVote));
   downvote->setTag(kDownvoteTag + static_cast<int>(index));
   downvote->setID(fmt::format("replay-downvote-button-{}"_spr, index));
   downvote->setPosition({faceWidth - 44.f, centerY});
-  voteMenu->addChild(downvote);
+  menu->addChild(downvote, 0);
+
+  auto selector = CCMenuItemSprite::create(container(face->getContentSize()), pressed, this,
+    menu_selector(ReplayPopupView::onSelectReplay));
+  selector->setTag(static_cast<int>(index));
+  selector->setID(fmt::format("replay-select-button-{}"_spr, index));
+  selector->setPosition({faceWidth / 2.f, centerY});
+  menu->addChild(selector, 1);
 
   row->addChild(menu, 3);
-  row->addChild(voteMenu, 2);
   return row;
 }
 
