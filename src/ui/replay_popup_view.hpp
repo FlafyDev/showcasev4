@@ -31,7 +31,6 @@ class ReplayPopupView final : public cocos2d::CCNode {
   size_t selected() const;
   bool ghostEnabled() const;
   bool autoPlayEnabled() const;
-  bool inputVisualizerEnabled() const;
 
  private:
   static constexpr std::array<char const*, 5> views{
@@ -46,7 +45,7 @@ class ReplayPopupView final : public cocos2d::CCNode {
   cocos2d::CCNode* m_list = nullptr;
   cocos2d::CCLabelBMFont* m_status = nullptr;
   cocos2d::CCLabelBMFont* m_offset = nullptr;
-  std::array<CCMenuItemToggler*, 3> m_controlButtons{};
+  std::array<CCMenuItemToggler*, 2> m_controlButtons{};
   std::vector<ReplaySummary> m_replays;
   size_t m_selected = 0;
 

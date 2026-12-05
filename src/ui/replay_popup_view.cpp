@@ -91,9 +91,6 @@ CCNode* controlIcon(int index) {
       sprite = "ghost_badge.png"_spr;
       break;
     case 1:
-      sprite = "inputs_badge.png"_spr;
-      break;
-    case 2:
       sprite = "play_badge.png"_spr;
       break;
     default:
@@ -266,12 +263,11 @@ CCNode* ReplayPopupView::buildControls(CCSize size) {
   auto tools = CCMenu::create();
   tools->setID("controls-menu"_spr);
   configureLocalMenu(tools, {112.f, 22.f}, {size.width / 2.f, size.height - 32.f});
-  for (int index = 0; index < 3; ++index) {
+  for (int index = 0; index < 2; ++index) {
     auto button =
       CCMenuItemToggler::create(controlToggleSprite(index, false), controlToggleSprite(index, true),
         this, index == 0 ? menu_selector(ReplayPopupView::onToggleGhost) : nullptr);
-    button->toggle(index == 2);
-    button->setEnabled(index != 1);
+    button->toggle(index == 1);
     button->setScale(.72f);
     button->setTag(index);
     button->setID(fmt::format("control-toggle-{}"_spr, index));
@@ -472,12 +468,8 @@ bool ReplayPopupView::ghostEnabled() const {
   return m_controlButtons[0]->isToggled();
 }
 
-bool ReplayPopupView::inputVisualizerEnabled() const {
-  return m_controlButtons[1]->isToggled();
-}
-
 bool ReplayPopupView::autoPlayEnabled() const {
-  return m_controlButtons[2]->isToggled();
+  return m_controlButtons[1]->isToggled();
 }
 
 void ReplayPopupView::onSelectView(CCObject* sender) {

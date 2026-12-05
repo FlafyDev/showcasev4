@@ -72,7 +72,7 @@ class $modify(ShowcaseLevelInfoLayer, LevelInfoLayer) {
   void onPlay(CCObject* sender) {
     if (!ReplaySession::hasQueued() && m_fields->m_recommendedReplay.has_value()) {
       ReplaySession::queue(std::make_unique<ReplaySession>(
-        std::move(m_fields->m_recommendedReplay.value()), false, false, false));
+        std::move(m_fields->m_recommendedReplay.value()), false, false));
       m_fields->m_recommendedReplay.reset();
     }
 

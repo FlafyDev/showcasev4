@@ -5,7 +5,6 @@
 
 #include "managers/drivers/auto_play_driver.hpp"
 #include "managers/drivers/ghost_driver.hpp"
-#include "managers/drivers/input_visualizer_driver.hpp"
 #include "managers/drivers/seeker_driver.hpp"
 #include "models/replay.hpp"
 
@@ -15,8 +14,7 @@ namespace showcase {
 
 class ReplaySession {
  public:
-  explicit ReplaySession(AcceptedReplay replay, bool autoPlayEnabled, bool inputVisualizerEnabled,
-    bool ghostEnabled);
+  explicit ReplaySession(AcceptedReplay replay, bool autoPlayEnabled, bool ghostEnabled);
 
   void attach(PlayLayer* playLayer);
 
@@ -27,7 +25,6 @@ class ReplaySession {
 
   friend class AutoPlayDriver;
   friend class GhostDriver;
-  friend class InputVisualizerDriver;
   friend class SeekerDriver;
 
   AutoPlayDriver& autoPlay() {
@@ -35,13 +32,6 @@ class ReplaySession {
   }
   AutoPlayDriver const& autoPlay() const {
     return m_autoPlay;
-  }
-
-  InputVisualizerDriver& inputVisualizer() {
-    return m_inputVisualizer;
-  }
-  InputVisualizerDriver const& inputVisualizer() const {
-    return m_inputVisualizer;
   }
 
   GhostDriver& ghost() {
@@ -68,7 +58,6 @@ class ReplaySession {
   std::optional<Trajectory> m_trajectory;
 
   AutoPlayDriver m_autoPlay;
-  InputVisualizerDriver m_inputVisualizer;
   GhostDriver m_ghost;
   SeekerDriver m_seeker;
 };

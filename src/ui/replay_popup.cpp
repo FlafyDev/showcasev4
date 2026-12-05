@@ -129,8 +129,8 @@ void ReplayPopup::playReplay(size_t index) {
 
       auto replay = std::move(result).unwrap();
 
-      ReplaySession::queue(std::make_unique<ReplaySession>(std::move(replay),
-        m_view->autoPlayEnabled(), m_view->inputVisualizerEnabled(), m_view->ghostEnabled()));
+      ReplaySession::queue(std::make_unique<ReplaySession>(
+        std::move(replay), m_view->autoPlayEnabled(), m_view->ghostEnabled()));
 
       auto play = m_playLevel;
       onClose(nullptr);
