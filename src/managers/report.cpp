@@ -28,10 +28,11 @@ bool ReportManager::sessionActive() const {
 void ReportManager::startSession(LevelIdentity const& level, uint32_t tick, bool practice) {
   terminateSession();
 
-  auto account = AuthManager::get().account();
-  if (!account) return;
+  auto accountID = AuthManager::get().accountID();
+  if (!accountID) return;
 
-  m_currentSession = CurrentSession{{generateUUID(), account->accountID, level.id, level.revision, level.hash}};
+  m_currentSession =
+    CurrentSession{{generateUUID(), *accountID, level.id, level.revision, level.hash}};
   startSegment(tick, practice);
 }
 
@@ -63,8 +64,7 @@ void ReportManager::endSession(uint32_t tick) {
   auto session = std::move(*m_currentSession);
   m_currentSession.reset();
 
-  auto account = AuthManager::get().account();
-  if (!account || account->accountID != session.identity.accountID) return;
+  if (AuthManager::get().accountID() != session.identity.accountID) return;
 
   async::spawn(
     Client::get().report({std::move(session.identity), std::move(session.segments), true}),

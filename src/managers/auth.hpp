@@ -1,39 +1,42 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <arc/sync/Mutex.hpp>
+#include <dankmeme.argon/argon.hpp>
 
 #include <mutex>
+#include <unordered_map>
 
 namespace showcase {
 
-struct AccountAuth {
+// A Showcase session for 30 days
+struct Session {
   int accountID = 0;
-  std::string token;  // argon token, ofc... NOT GD's.
+  std::string token;
 };
 
 class AuthManager {
  public:
   static AuthManager& get();
 
-  void authenticate();
-  bool hasAccount() const;
-  std::optional<AccountAuth> account() const;
-  // The account with a currently valid Argon token; use before each request.
-  arc::Future<std::optional<AccountAuth>> refreshedAccount();
+  void refreshAccount();
+  std::optional<int> accountID() const;
+  arc::Future<geode::Result<Session>> session();
+  void forget(Session const& session);
 
  private:
-  AuthManager() = default;
+  AuthManager();
   AuthManager(AuthManager const&) = delete;
   AuthManager& operator=(AuthManager const&) = delete;
 
-  void clearAccount();
-  void setAccount(AccountAuth account);
+  std::optional<Session> stored(int accountID) const;
+  arc::Future<geode::Result<std::string>> login(argon::AccountData account);
+  void save();
 
-  // mutex is needed because account is read in Arc runtime (basically every Client::request())
-  // `mutable` because it's used in const functions
-  mutable std::mutex m_accountMutex;
-  std::optional<AccountAuth> m_account;
-  geode::async::TaskHolder<geode::Result<std::string>> m_authentication;
+  mutable std::mutex m_mutex;
+  std::optional<argon::AccountData> m_account;
+  std::unordered_map<int, std::string> m_sessions;
+  arc::Mutex<> m_login;
 };
 
 }

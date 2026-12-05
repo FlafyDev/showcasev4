@@ -52,7 +52,7 @@ void ReplayPopup::selectView(std::string view) {
   m_activeView = std::move(view);
   m_view->setActiveView(m_activeView);
 
-  if (m_activeView == "mine" && !AuthManager::get().hasAccount()) {
+  if (m_activeView == "mine" && !AuthManager::get().accountID()) {
     m_view->showStatus("No account logged in");
     return;
   }

@@ -15,15 +15,28 @@ Client& Client::get() {
   return instance;
 }
 
-arc::Future<web::WebRequest> Client::request() const {
-  auto result = web::WebRequest().timeout(asp::Duration::fromSecs(30));
+arc::Future<Result<web::WebResponse>> Client::send(
+  Auth auth, std::string method, std::string path, Configure configure) const {
+  for (int attempt = 0;; ++attempt) {
+    web::WebRequest request;
+    request.timeout(asp::Duration::fromSecs(30));
+    if (configure) configure(request);
 
-  if (auto account = co_await AuthManager::get().refreshedAccount()) {
-    result.header("Authorization", "Bearer " + account->token);
-    result.header("X-Argon-Account-ID", fmt::format("{}", account->accountID));
+    std::optional<Session> session;
+    if (auth != Auth::None) {
+      auto result = co_await AuthManager::get().session();
+      if (result.isOk())
+        session = std::move(result).unwrap();
+      else if (auth == Auth::Required)
+        co_return Err(result.unwrapErr());
+    }
+    if (session) request.header("Authorization", "Bearer " + session->token);
+
+    auto response = co_await request.send(method, std::string(origin) + path);
+    // A session the server no longer accepts (expired or revoked) is replaced once
+    if (response.code() != 401 || !session || attempt > 0) co_return Ok(std::move(response));
+    AuthManager::get().forget(*session);
   }
-
-  co_return result;
 }
 
 Result<> Client::expectSuccess(web::WebResponse const& response) {
@@ -64,8 +77,10 @@ Result<AcceptedReplay> Client::parseReplay(web::WebResponse const& response) {
 
   if (auto rest = bytes.subspan(4 + length); !rest.empty()) {
     auto trajectory = trajectoryDecode(rest);
-    if (trajectory.isOk()) accepted.trajectory = std::move(trajectory).unwrap();
-    else log::warn("Ignoring invalid trajectory: {}", trajectory.unwrapErr());
+    if (trajectory.isOk())
+      accepted.trajectory = std::move(trajectory).unwrap();
+    else
+      log::warn("Ignoring invalid trajectory: {}", trajectory.unwrapErr());
   }
   return Ok(std::move(accepted));
 }
@@ -157,52 +172,50 @@ Result<ReplayViews> Client::parseReplayList(web::WebResponse const& response) {
 }
 
 arc::Future<Result<bool>> Client::observe(LevelIdentity level) {
-  auto response = co_await (co_await request())
-                    .bodyJSON(matjson::makeObject({
-                      {"level_id", level.id},
-                      {"revision", level.revision},
-                      {"content_hash", level.hash},
-                    }))
-                    .post(std::string(origin) + "/v4/levels/observe");
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::Required, "POST", "/v4/levels/observe", [&](auto& request) {
+      request.bodyJSON(matjson::makeObject({
+        {"level_id", level.id},
+        {"revision", level.revision},
+        {"content_hash", level.hash},
+      }));
+    }));
   co_return parseObserve(response);
 }
 
 arc::Future<Result<>> Client::upload(LevelIdentity level) {
-  auto response = co_await (co_await request())
-                    .bodyString(level.encoded)
-                    .put(std::string(origin) + "/v4/levels/" + level.hash + "/content");
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::Required, "PUT", "/v4/levels/" + level.hash + "/content",
+                     [&](auto& request) { request.bodyString(level.encoded); }));
   co_return expectSuccess(response);
 }
 
 arc::Future<Result<ReplayViews>> Client::listReplays(std::string hash) {
-  auto response =
-    co_await (co_await request()).get(std::string(origin) + "/v4/levels/" + hash + "/replays");
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::Optional, "GET", "/v4/levels/" + hash + "/replays"));
   co_return parseReplayList(response);
 }
 
 arc::Future<Result<AcceptedReplay>> Client::replay(std::string hash, std::string id) {
-  auto response = co_await (co_await request())
-                    .header("Cache-Control", "no-cache")
-                    .get(std::string(origin) + "/v4/levels/" + hash + "/replays/" + id);
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::None, "GET", "/v4/levels/" + hash + "/replays/" + id,
+                     [](auto& request) { request.header("Cache-Control", "no-cache"); }));
   co_return parseReplay(response);
 }
 
 arc::Future<Result<>> Client::submit(std::string hash, ByteVector replay) {
-  auto response =
-    co_await (co_await request())
-      .bodyJSON(matjson::makeObject({
-        {"content_hash", hash},
-        {"replay_base64", utils::base64::encode(replay, utils::base64::Base64Variant::Normal)},
-      }))
-      .post(std::string(origin) + "/v4/submissions");
+  auto encoded = utils::base64::encode(replay, utils::base64::Base64Variant::Normal);
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::Required, "POST", "/v4/submissions", [&](auto& request) {
+      request.bodyJSON(matjson::makeObject({{"content_hash", hash}, {"replay_base64", encoded}}));
+    }));
   co_return expectSuccess(response);
 }
 
 arc::Future<Result<>> Client::vote(std::string hash, std::string replayID, int value) {
-  auto response =
-    co_await (co_await request())
-      .bodyJSON(matjson::makeObject({{"vote", value}}))
-      .put(std::string(origin) + "/v4/levels/" + hash + "/replays/" + replayID + "/vote");
+  GEODE_CO_UNWRAP_INTO(auto response,
+    co_await send(Auth::Required, "PUT", "/v4/levels/" + hash + "/replays/" + replayID + "/vote",
+      [&](auto& request) { request.bodyJSON(matjson::makeObject({{"vote", value}})); }));
   co_return expectSuccess(response);
 }
 
@@ -220,26 +233,24 @@ arc::Future<Result<>> Client::report(Report report) {
     }));
   }
 
-  auto response = co_await (co_await request())
-                    .bodyJSON(matjson::makeObject({
-                      {"session_id", report.session.sessionID},
-                      {"level_id", report.session.levelID},
-                      {"revision", report.session.revision},
-                      {"content_hash", report.session.contentHash},
-                      {"ended", report.ended},
-                      {"segments", matjson::Value(std::move(segments))},
-                    }))
-                    .post(std::string(origin) + "/v4/report/sessions");
+  auto body = matjson::makeObject({
+    {"session_id", report.session.sessionID},
+    {"level_id", report.session.levelID},
+    {"revision", report.session.revision},
+    {"content_hash", report.session.contentHash},
+    {"ended", report.ended},
+    {"segments", matjson::Value(std::move(segments))},
+  });
+  GEODE_CO_UNWRAP_INTO(auto response, co_await send(Auth::Required, "POST", "/v4/report/sessions",
+                                        [&](auto& request) { request.bodyJSON(body); }));
   co_return expectSuccess(response);
 }
 
 arc::Future<Result<>> Client::crashReport(std::string revision, std::string log) {
-  auto response = co_await (co_await request())
-                    .bodyJSON(matjson::makeObject({
-                      {"mod_revision", std::move(revision)},
-                      {"log", std::move(log)},
-                    }))
-                    .post(std::string(origin) + "/v4/crash-reports");
+  GEODE_CO_UNWRAP_INTO(
+    auto response, co_await send(Auth::None, "POST", "/v4/crash-reports", [&](auto& request) {
+      request.bodyJSON(matjson::makeObject({{"mod_revision", revision}, {"log", log}}));
+    }));
   co_return expectSuccess(response);
 }
 

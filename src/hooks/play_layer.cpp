@@ -47,7 +47,7 @@ bool shouldRecord(GJBaseGameLayer const* layer) {
   bool autoPlaying = session && session->autoPlay().enabled();
 
   return Mod::get()->getSettingValue<bool>("auto-submit") && !autoPlaying &&
-         AuthManager::get().hasAccount() && isValidLevel(layer) && !layer->m_isPracticeMode &&
+         AuthManager::get().accountID() && isValidLevel(layer) && !layer->m_isPracticeMode &&
          !startsFromStartPos(layer);
 }
 
@@ -56,7 +56,7 @@ bool shouldReport(GJBaseGameLayer const* layer) {
   bool autoPlaying = session && session->autoPlay().enabled();
 
   return Mod::get()->getSettingValue<bool>("share-attempts") && !autoPlaying &&
-         AuthManager::get().hasAccount() && isValidLevel(layer);
+         AuthManager::get().accountID() && isValidLevel(layer);
 }
 
 arc::Future<Result<>> submitReplay(LevelIdentity identity, std::vector<uint8_t> bytes) {

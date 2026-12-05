@@ -7,6 +7,7 @@
 #include "models/replay.hpp"
 #include "models/report.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,11 @@ class Client {
   Client(Client const&) = delete;
   Client& operator=(Client const&) = delete;
 
-  arc::Future<geode::utils::web::WebRequest> request() const;
+  enum class Auth { None, Optional, Required };
+  using Configure = std::function<void(geode::utils::web::WebRequest&)>;
+
+  arc::Future<geode::Result<geode::utils::web::WebResponse>> send(
+    Auth auth, std::string method, std::string path, Configure configure = {}) const;
   static geode::Result<> expectSuccess(geode::utils::web::WebResponse const& response);
   static geode::Result<bool> parseObserve(geode::utils::web::WebResponse const& response);
   static geode::Result<AcceptedReplay> parseReplay(geode::utils::web::WebResponse const& response);

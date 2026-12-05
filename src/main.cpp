@@ -7,5 +7,5 @@ using namespace geode::prelude;
 
 $on_game(Loaded) {
   showcase::CrashLogManager::get().checkLatest();
-  showcase::AuthManager::get().authenticate();
+  showcase::AuthManager::get().refreshAccount();
 }
