@@ -21,7 +21,7 @@ using namespace geode::prelude;
 namespace showcase {
 
 namespace {
-constexpr float FASTFORWARD_UPDATE_MULTIPLIER = 8.f;
+constexpr float FASTFORWARD_UPDATE_MULTIPLIER = GEODE_DESKTOP(16.f) GEODE_MOBILE(8.f);
 
 // Haven't actually done any research on whether this is what defines all randomness in a level :p
 // I also don't know whether I'm invoking it at the correct times. (For example, I don't know if
