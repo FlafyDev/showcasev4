@@ -17,6 +17,8 @@ class ReportManager {
   void terminateSession();
 
   void startSegment(uint32_t tick, bool practice);
+  // Discards the open segment without recording it
+  void dropSegment();
   void closeSegment(uint32_t tick, SegmentOutcome outcome);
 
   bool sessionActive() const;

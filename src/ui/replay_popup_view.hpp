@@ -3,8 +3,8 @@
 #include <Geode/Geode.hpp>
 #include <array>
 #include <functional>
+#include <optional>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 #include "models/replay.hpp"
@@ -13,10 +13,8 @@ namespace showcase {
 
 struct ReplayPopupActions {
   std::function<void(std::string)> selectView;
-  std::function<void(size_t)> selectReplay;
+  std::function<void(size_t)> choose;
   std::function<void(size_t, int)> vote;
-  std::function<void()> play;
-  std::function<void()> info;
 };
 
 class ReplayPopupView final : public cocos2d::CCNode {
@@ -25,12 +23,9 @@ class ReplayPopupView final : public cocos2d::CCNode {
 
   void setActiveView(std::string const& view);
   void showStatus(std::string const& message);
-  void showReplays(
-    std::string const& levelHash, std::vector<ReplaySummary> replays, size_t selected);
+  void showReplays(std::string const& levelHash, std::vector<ReplaySummary> replays,
+    std::string const& selectedID);
   std::vector<ReplaySummary> const& replays() const;
-  size_t selected() const;
-  bool ghostEnabled() const;
-  bool autoPlayEnabled() const;
 
  private:
   static constexpr std::array<char const*, 5> views{
@@ -44,24 +39,17 @@ class ReplayPopupView final : public cocos2d::CCNode {
   cocos2d::CCNode* m_replayPanel = nullptr;
   cocos2d::CCNode* m_list = nullptr;
   cocos2d::CCLabelBMFont* m_status = nullptr;
-  cocos2d::CCLabelBMFont* m_offset = nullptr;
-  std::array<CCMenuItemToggler*, 2> m_controlButtons{};
   std::vector<ReplaySummary> m_replays;
-  size_t m_selected = 0;
+  std::optional<size_t> m_selected;
 
   bool init(cocos2d::CCSize size, ReplayPopupActions actions);
-  cocos2d::CCNode* buildControls(cocos2d::CCSize size);
   cocos2d::CCNode* buildReplayPanel(cocos2d::CCSize size);
-  cocos2d::CCNode* buildReplayRow(std::string const& levelHash, ReplaySummary const& replay,
-    size_t index, std::unordered_set<std::string>& usedCodes);
+  cocos2d::CCNode* buildReplayRow(
+    std::string const& levelHash, ReplaySummary const& replay, size_t index);
 
   void onSelectView(cocos2d::CCObject* sender);
-  void onToggleGhost(cocos2d::CCObject* sender);
-  void onSelectReplay(cocos2d::CCObject* sender);
+  void onChoose(cocos2d::CCObject* sender);
   void onVote(cocos2d::CCObject* sender);
-  void onPlay(cocos2d::CCObject* sender);
-  void onRecord(cocos2d::CCObject* sender);
-  void onInfo(cocos2d::CCObject* sender);
 };
 
 }

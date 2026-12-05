@@ -45,6 +45,10 @@ void ReportManager::startSegment(uint32_t tick, bool practice) {
   };
 }
 
+void ReportManager::dropSegment() {
+  if (m_currentSession) m_currentSession->segment.reset();
+}
+
 void ReportManager::closeSegment(uint32_t endTick, SegmentOutcome outcome) {
   if (!m_currentSession || !m_currentSession->segment) return;
 

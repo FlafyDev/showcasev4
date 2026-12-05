@@ -8,11 +8,9 @@
 
 namespace showcase {
 
-class ReplaySession;
-
 class AutoPlayDriver {
  public:
-  explicit AutoPlayDriver(ReplaySession* session, bool enabled);
+  explicit AutoPlayDriver(Replay const& replay);
   AutoPlayDriver(AutoPlayDriver const&) = delete;
   AutoPlayDriver& operator=(AutoPlayDriver const&) = delete;
 
@@ -22,16 +20,15 @@ class AutoPlayDriver {
   bool enabled() const {
     return m_enabled;
   };
-  void enable() {
-    m_enabled = true;
-  };
+  // this drops the open segment if there is one because we should never report an auto-played segments
+  void enable();
   void disable() {
     m_enabled = false;
   };
 
  private:
-  ReplaySession* m_session;
-  bool m_enabled;
+  Replay const* m_replay;
+  bool m_enabled = false;
 };
 
 }

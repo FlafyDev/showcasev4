@@ -1,17 +1,17 @@
 #include "replay_popup.hpp"
-#include <memory>
 
 #include "managers/auth.hpp"
 #include "managers/client.hpp"
-#include "managers/session.hpp"
+#include "ui/showcase_menu.hpp"
+#include "managers/preferences.hpp"
 
 using namespace geode::prelude;
 
 namespace showcase {
 
-ReplayPopup* ReplayPopup::create(LevelIdentity identity, std::function<void()> play) {
+ReplayPopup* ReplayPopup::create(LevelIdentity identity, std::string selectedID) {
   auto result = new ReplayPopup;
-  if (result->init(std::move(identity), std::move(play))) {
+  if (result->init(std::move(identity), std::move(selectedID))) {
     result->autorelease();
     return result;
   }
@@ -19,26 +19,19 @@ ReplayPopup* ReplayPopup::create(LevelIdentity identity, std::function<void()> p
   return nullptr;
 }
 
-bool ReplayPopup::init(LevelIdentity identity, std::function<void()> playLevel) {
+bool ReplayPopup::init(LevelIdentity identity, std::string selectedID) {
   if (!Popup::init(440.f, 224.f)) return false;
 
   m_identity = std::move(identity);
-  m_playLevel = std::move(playLevel);
+  m_selectedID = std::move(selectedID);
 
   setTitle("Showcase", "goldFont.fnt", .7f, 12.f);
 
   m_view = ReplayPopupView::create({440.f - 50.f, 224.f - 56.f},
     {
       .selectView = [this](std::string view) { selectView(std::move(view)); },
-      .selectReplay = [this](size_t index) { selectReplay(index); },
+      .choose = [this](size_t index) { chooseReplay(index); },
       .vote = [this](size_t index, int vote) { voteReplay(index, vote); },
-      .play = [this] { playSelected(); },
-      .info =
-        [] {
-          FLAlertLayer::create(
-            "Showcase", "Select a verified replay, vote on it, then press Play.", "OK")
-            ->show();
-        },
     });
   m_mainLayer->addChildAtPosition(m_view, Anchor::Center, {0.f, -8.f});
 
@@ -67,7 +60,7 @@ void ReplayPopup::selectView(std::string view) {
       replays = &m_replayViews->different;
     else if (m_activeView == "mine")
       replays = &m_replayViews->mine;
-    m_view->showReplays(m_identity.hash, *replays, 0);
+    m_view->showReplays(m_identity.hash, *replays, m_selectedID);
     return;
   }
 
@@ -75,12 +68,8 @@ void ReplayPopup::selectView(std::string view) {
 }
 
 void ReplayPopup::fetchViews() {
-  if (m_loading) return;
-
-  m_loading = true;
   m_listRequest.spawn("Showcase replay lists", Client::get().listReplays(m_identity.hash),
     [this](Result<ReplayViews> result) {
-      m_loading = false;
       if (result.isErr()) {
         Notification::create("Failed to fetch replays", NotificationIcon::Error)->show();
         return;
@@ -90,51 +79,27 @@ void ReplayPopup::fetchViews() {
     });
 }
 
-void ReplayPopup::selectReplay(size_t index) {
+void ReplayPopup::chooseReplay(size_t index) {
   if (index >= m_view->replays().size()) return;
-  m_view->showReplays(m_identity.hash, m_view->replays(), index);
+  auto const& replay = m_view->replays()[index];
+  preferences::setChosenReplay(m_identity.hash, replay.id);
+  if (auto* menu = ShowcaseMenu::get()) menu->select(replay);
+  onClose(nullptr);
 }
 
 void ReplayPopup::voteReplay(size_t index, int vote) {
   if (index >= m_view->replays().size()) return;
 
   auto replayID = m_view->replays()[index].id;
-  m_actionRequest.spawn("Showcase replay vote", Client::get().vote(m_identity.hash, replayID, vote),
+  m_voteRequest.spawn("Showcase replay vote", Client::get().vote(m_identity.hash, replayID, vote),
     [this](Result<> result) {
       if (result.isErr()) {
         Notification::create("Vote failed", NotificationIcon::Error)->show();
         return;
       }
       fetchViews();
-    });
-}
-
-void ReplayPopup::playSelected() {
-  playReplay(m_view->selected());
-}
-
-void ReplayPopup::playReplay(size_t index) {
-  if (index >= m_view->replays().size()) return;
-  auto replayID = m_view->replays()[index].id;
-
-  m_downloadRequest.spawn("Showcase replay download",
-    Client::get().replay(m_identity.hash, replayID),
-    [this, replayID](Result<AcceptedReplay> result) {
-      if (result.isErr()) {
-        log::warn("Replay {} for level content {} download failed: {}", replayID, m_identity.hash,
-          result.unwrapErr());
-        Notification::create("Failed to download replay data", NotificationIcon::Error)->show();
-        return;
-      }
-
-      auto replay = std::move(result).unwrap();
-
-      ReplaySession::queue(std::make_unique<ReplaySession>(
-        std::move(replay), m_view->autoPlayEnabled(), m_view->ghostEnabled()));
-
-      auto play = m_playLevel;
-      onClose(nullptr);
-      play();
+      // The pause menu shows the selected replay's votes
+      if (auto* menu = ShowcaseMenu::get()) menu->refresh();
     });
 }
 

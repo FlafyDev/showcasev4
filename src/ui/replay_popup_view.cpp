@@ -1,11 +1,13 @@
 #include "replay_popup_view.hpp"
 
+#include "ui/coin_strip.hpp"
+#include "utils/replay_code.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
-#include <unordered_set>
 
 // DISCLAIMER: I REALLY HATE UIs
 
@@ -37,7 +39,8 @@ void addPanelBackground(CCNode* parent, ccColor3B color, GLubyte opacity = 220) 
   background->setOpacity(opacity);
   background->setContentSize(parent->getContentSize());
   background->setID("panel-background"_spr);
-  parent->addChildAtPosition(background, Anchor::Center, {}, -2);
+  background->setPosition(parent->getContentSize() / 2.f);
+  parent->addChild(background, -2);
 }
 
 CCScale9Sprite* compactPanel(CCSize size, ccColor3B color) {
@@ -77,61 +80,6 @@ void configureLocalMenu(CCMenu* menu, CCSize size, CCPoint position) {
   menu->setAnchorPoint({.5f, .5f});
   menu->setContentSize(size);
   menu->setPosition(position);
-}
-
-void setButtonScale(CCMenuItemSpriteExtra* button, float scale) {
-  button->setScale(scale);
-  button->m_baseScale = scale;
-}
-
-CCNode* controlIcon(int index) {
-  std::string sprite;
-  switch (index) {
-    case 0:
-      sprite = "ghost_badge.png"_spr;
-      break;
-    case 1:
-      sprite = "play_badge.png"_spr;
-      break;
-    default:
-      return CCNode::create();
-  }
-
-  auto icon = CCSprite::create(sprite.c_str());
-  icon->setScale(.2f);
-  return icon;
-}
-
-CCNode* controlToggleSprite(int index, bool active) {
-  auto result =
-    CircleButtonSprite::create(controlIcon(index), CircleBaseColor::Green, CircleBaseSize::Small);
-  if (!active) result->setColor({110, 110, 110});
-  return result;
-}
-
-uint64_t hashText(std::string const& value) {
-  uint64_t hash = 1469598103934665603ull;
-  for (auto byte : value) {
-    hash ^= static_cast<uint8_t>(byte);
-    hash *= 1099511628211ull;
-  }
-  return hash;
-}
-
-std::string replayCode(std::string const& levelHash, std::string const& replayID,
-  std::unordered_set<std::string>& used) {
-  constexpr char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  auto value = hashText(levelHash + ":" + replayID);
-  std::string code(6, 'A');
-  do {
-    auto candidate = value;
-    for (auto& character : code) {
-      character = alphabet[candidate & 31];
-      candidate >>= 5;
-    }
-    value += 0x9e3779b97f4a7c15ull;
-  } while (!used.insert(code).second);
-  return code;
 }
 
 std::string ageLabel(std::string const& createdAt) {
@@ -174,26 +122,6 @@ CCNode* voteSprite(int64_t votes, bool upvote) {
   return result;
 }
 
-CCNode* markerStrip(int userCoins, bool pressed) {
-  auto markers = container({32.f, 26.f});
-  if (userCoins < 0) return markers;
-  for (int index = 0; index < 3; ++index) {
-    auto marker = CCSprite::createWithSpriteFrameName("usercoin_small01_001.png");
-    auto active = index < std::clamp(userCoins, 0, 3);
-    auto color = active ? ccColor3B{255, 255, 255} : ccColor3B{165, 165, 165};
-    if (pressed) {
-      color.r = static_cast<GLubyte>(color.r * .65f);
-      color.g = static_cast<GLubyte>(color.g * .65f);
-      color.b = static_cast<GLubyte>(color.b * .65f);
-    }
-    marker->setColor(color);
-    marker->setOpacity(255);
-    marker->setScale(.82f);
-    marker->setPosition({8.f + index * 7.5f, 13.f});
-    markers->addChild(marker);
-  }
-  return markers;
-}
 }
 
 ReplayPopupView* ReplayPopupView::create(CCSize size, ReplayPopupActions actions) {
@@ -241,76 +169,10 @@ bool ReplayPopupView::init(CCSize size, ReplayPopupActions actions) {
 
   constexpr float bodyY = 78.f;
   constexpr float bodyHeight = 140.f;
-  constexpr float controlsWidth = 128.f;
-  constexpr float panelGap = 7.f;
-  auto replayWidth = size.width - controlsWidth - panelGap;
-
-  auto controls = buildControls({controlsWidth, bodyHeight});
-  controls->setPosition({controlsWidth / 2.f, bodyY});
-  addChild(controls);
-
-  auto replayPanel = buildReplayPanel({replayWidth, bodyHeight});
-  replayPanel->setPosition({controlsWidth + panelGap + replayWidth / 2.f, bodyY});
+  auto replayPanel = buildReplayPanel({size.width, bodyHeight});
+  replayPanel->setPosition({size.width / 2.f, bodyY});
   addChild(replayPanel);
   return true;
-}
-
-CCNode* ReplayPopupView::buildControls(CCSize size) {
-  auto panel = container(size);
-  panel->setID("controls-panel"_spr);
-  addPanelBackground(panel, {70, 38, 22});
-
-  auto tools = CCMenu::create();
-  tools->setID("controls-menu"_spr);
-  configureLocalMenu(tools, {112.f, 22.f}, {size.width / 2.f, size.height - 32.f});
-  for (int index = 0; index < 2; ++index) {
-    auto button =
-      CCMenuItemToggler::create(controlToggleSprite(index, false), controlToggleSprite(index, true),
-        this, index == 0 ? menu_selector(ReplayPopupView::onToggleGhost) : nullptr);
-    button->toggle(index == 1);
-    button->setScale(.72f);
-    button->setTag(index);
-    button->setID(fmt::format("control-toggle-{}"_spr, index));
-    button->setPosition({20.f + index * 36.f, 21.f});
-    tools->addChild(button);
-    m_controlButtons[index] = button;
-  }
-  panel->addChild(tools);
-
-  m_offset = label("+0.5s", "bigFont.fnt", .30f);
-  m_offset->setPosition({28.f, 100.f});
-  m_offset->setVisible(false);
-  panel->addChild(m_offset);
-
-  auto playMenu = CCMenu::create();
-  playMenu->setID("play-menu"_spr);
-  configureLocalMenu(playMenu, {52.f, 32.f}, {93.f, 19.f});
-  playMenu->setAnchorPoint({0.0f, 0.0f});
-  playMenu->setPosition({8.f, 8.f});
-  ButtonSprite* playFace = nullptr;
-  auto playButton = CCMenuItemSpriteExtra::create(
-    tabFace("PLAY", 50, false, &playFace), this, menu_selector(ReplayPopupView::onPlay));
-  playButton->setID("play-button"_spr);
-  playMenu->setContentSize(playButton->getContentSize());
-  playButton->setPosition({playButton->getContentWidth() / 2, playButton->getContentHeight() / 2});
-  playMenu->addChild(playButton);
-  panel->addChild(playMenu);
-
-  auto recordMenu = CCMenu::create();
-  recordMenu->setID("record-menu"_spr);
-  configureLocalMenu(recordMenu, {52.f, 32.f}, {93.f, 19.f});
-  recordMenu->setAnchorPoint({1.0f, 0.0f});
-  recordMenu->setPosition({128.f - 8.f, 8.f});
-  ButtonSprite* recordFace = nullptr;
-  auto recordButton = CCMenuItemSpriteExtra::create(
-    tabFace("RENDER", 50.f, false, &recordFace), this, menu_selector(ReplayPopupView::onRecord));
-  recordButton->setID("record-button"_spr);
-  recordMenu->setContentSize(recordButton->getContentSize());
-  recordButton->setPosition(
-    {recordButton->getContentWidth() / 2, recordButton->getContentHeight() / 2});
-  recordMenu->addChild(recordButton);
-  panel->addChild(recordMenu);
-  return panel;
 }
 
 CCNode* ReplayPopupView::buildReplayPanel(CCSize size) {
@@ -325,8 +187,8 @@ CCNode* ReplayPopupView::buildReplayPanel(CCSize size) {
   return m_replayPanel;
 }
 
-CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySummary const& replay,
-  size_t index, std::unordered_set<std::string>& usedCodes) {
+CCNode* ReplayPopupView::buildReplayRow(
+  std::string const& levelHash, ReplaySummary const& replay, size_t index) {
   auto row = container({m_replayPanel->getContentWidth() - 14.f, 27.f});
   row->setID(fmt::format("replay-row-{}"_spr, index));
 
@@ -337,7 +199,7 @@ CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySumm
 
   auto faceWidth = menu->getContentWidth();
   auto centerY = menu->getContentHeight() / 2.f;
-  auto codeText = replayCode(levelHash, replay.id, usedCodes);
+  auto codeText = replayCode(levelHash, replay.id);
   auto makeRowFace = [&](bool pressed) {
     auto face = container(row->getContentSize() - CCSize{6.f, 2.f});
     auto border = compactPanel(
@@ -361,7 +223,7 @@ CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySumm
     code->setAnchorPoint({0.f, .5f});
     code->setPosition({20.f, centerY});
     face->addChild(code);
-    auto markers = markerStrip(replay.userCoins, pressed);
+    auto markers = coinStrip(replay.userCoins, pressed);
     markers->setPosition({103.f, centerY});
     face->addChild(markers);
     auto age = label(ageLabel(replay.createdAt), "bigFont.fnt", .25f);
@@ -380,7 +242,8 @@ CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySumm
   auto shade = compactPanel(face->getContentSize(), {0, 0, 0});
   shade->setOpacity(95);
   pressed->addChildAtPosition(shade, Anchor::Center);
-
+  // A CCMenu gives touch priority to its children based on lowest z, so the vote buttons, which sit
+  // on the row, come before the row's own button
   auto upvote = CCMenuItemSprite::create(voteSprite(replay.upvotes, true),
     voteSprite(replay.upvotes, true), this, menu_selector(ReplayPopupView::onVote));
   upvote->setTag(kUpvoteTag + static_cast<int>(index));
@@ -395,8 +258,8 @@ CCNode* ReplayPopupView::buildReplayRow(std::string const& levelHash, ReplaySumm
   downvote->setPosition({faceWidth - 44.f, centerY});
   menu->addChild(downvote, 0);
 
-  auto selector = CCMenuItemSprite::create(container(face->getContentSize()), pressed, this,
-    menu_selector(ReplayPopupView::onSelectReplay));
+  auto selector = CCMenuItemSprite::create(
+    container(face->getContentSize()), pressed, this, menu_selector(ReplayPopupView::onChoose));
   selector->setTag(static_cast<int>(index));
   selector->setID(fmt::format("replay-select-button-{}"_spr, index));
   selector->setPosition({faceWidth / 2.f, centerY});
@@ -424,28 +287,22 @@ void ReplayPopupView::showStatus(std::string const& message) {
 }
 
 void ReplayPopupView::showReplays(
-  std::string const& levelHash, std::vector<ReplaySummary> replays, size_t selected) {
+  std::string const& levelHash, std::vector<ReplaySummary> replays, std::string const& selectedID) {
   m_replays = std::move(replays);
   if (m_replays.empty()) {
-    m_selected = 0;
     showStatus("No verified replays yet");
     return;
   }
-  m_selected = std::min(selected, m_replays.size() - 1);
-
-  auto ghost = m_controlButtons[0];
-  bool hasTrajectory = m_replays[m_selected].hasTrajectory;
-  if (!hasTrajectory) ghost->toggle(false);
-  ghost->setEnabled(hasTrajectory);
-  m_offset->setVisible(ghost->isToggled());
+  auto selected = std::ranges::find(m_replays, selectedID, &ReplaySummary::id);
+  m_selected = selected == m_replays.end() ? std::nullopt
+                                           : std::optional<size_t>(selected - m_replays.begin());
 
   if (m_list) m_list->removeFromParent();
 
   m_list = container(m_replayPanel->getContentSize() - CCSize{10.f, 10.f});
   m_list->setID("replay-list"_spr);
-  std::unordered_set<std::string> usedCodes;
   for (size_t index = 0; index < std::min<size_t>(m_replays.size(), 4); ++index) {
-    auto row = buildReplayRow(levelHash, m_replays[index], index, usedCodes);
+    auto row = buildReplayRow(levelHash, m_replays[index], index);
     row->setPosition(
       {m_list->getContentWidth() / 2.f, m_list->getContentHeight() - 15.f - index * 28.f});
     m_list->addChild(row);
@@ -460,34 +317,16 @@ std::vector<ReplaySummary> const& ReplayPopupView::replays() const {
   return m_replays;
 }
 
-size_t ReplayPopupView::selected() const {
-  return m_selected;
-}
-
-bool ReplayPopupView::ghostEnabled() const {
-  return m_controlButtons[0]->isToggled();
-}
-
-bool ReplayPopupView::autoPlayEnabled() const {
-  return m_controlButtons[1]->isToggled();
-}
-
 void ReplayPopupView::onSelectView(CCObject* sender) {
   auto index = static_cast<CCNode*>(sender)->getTag();
   if (index < 0 || static_cast<size_t>(index) >= views.size()) return;
   if (m_actions.selectView) m_actions.selectView(views[index]);
 }
 
-void ReplayPopupView::onToggleGhost(CCObject* sender) {
-  auto* toggle = static_cast<CCMenuItemToggler*>(sender);
-  // CCMenuItemToggler runs the on-toggle callback before changing m_toggled...
-  m_offset->setVisible(toggle->isEnabled() && !toggle->isToggled());
-}
-
-void ReplayPopupView::onSelectReplay(CCObject* sender) {
+void ReplayPopupView::onChoose(CCObject* sender) {
   auto index = static_cast<CCNode*>(sender)->getTag();
   if (index < 0 || static_cast<size_t>(index) >= m_replays.size()) return;
-  if (m_actions.selectReplay) m_actions.selectReplay(static_cast<size_t>(index));
+  if (m_actions.choose) m_actions.choose(static_cast<size_t>(index));
 }
 
 void ReplayPopupView::onVote(CCObject* sender) {
@@ -496,18 +335,6 @@ void ReplayPopupView::onVote(CCObject* sender) {
   auto index = tag - (vote > 0 ? kUpvoteTag : kDownvoteTag);
   if (index < 0 || static_cast<size_t>(index) >= m_replays.size()) return;
   if (m_actions.vote) m_actions.vote(static_cast<size_t>(index), vote);
-}
-
-void ReplayPopupView::onPlay(CCObject*) {
-  if (m_actions.play) m_actions.play();
-}
-
-void ReplayPopupView::onRecord(CCObject*) {
-  Notification::create("Coming soon...")->show();
-}
-
-void ReplayPopupView::onInfo(CCObject*) {
-  if (m_actions.info) m_actions.info();
 }
 
 }

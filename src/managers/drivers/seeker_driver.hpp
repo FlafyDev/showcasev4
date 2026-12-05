@@ -2,13 +2,13 @@
 
 #include <Geode/Geode.hpp>
 
-namespace showcase {
+#include "managers/drivers/auto_play_driver.hpp"
 
-class ReplaySession;
+namespace showcase {
 
 class SeekerDriver {
  public:
-  explicit SeekerDriver(ReplaySession* session, bool enabled);
+  SeekerDriver(PlayLayer* playLayer, AutoPlayDriver& autoPlay);
   ~SeekerDriver();
   SeekerDriver(SeekerDriver const&) = delete;
   SeekerDriver& operator=(SeekerDriver const&) = delete;
@@ -23,13 +23,9 @@ class SeekerDriver {
   bool targetCaptured() const;
   bool reachedSeekingTarget() const;
 
-  bool enabled() const {
-    return m_enabled;
-  }
-
  private:
-  ReplaySession* m_session;
-  bool m_enabled;
+  PlayLayer* m_playLayer;
+  AutoPlayDriver* m_autoPlay;
   friend class ProgressBarTouchLayer;
 
   cocos2d::CCNode* m_overlay = nullptr;

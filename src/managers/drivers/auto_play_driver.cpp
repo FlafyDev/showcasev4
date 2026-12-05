@@ -1,20 +1,24 @@
 #include "managers/drivers/auto_play_driver.hpp"
-#include "managers/session.hpp"
+#include "managers/report.hpp"
 
 #include <algorithm>
 #include <vector>
 
 namespace showcase {
 
-AutoPlayDriver::AutoPlayDriver(ReplaySession* session, bool enabled)
-  : m_session(session), m_enabled(enabled) {}
+AutoPlayDriver::AutoPlayDriver(Replay const& replay) : m_replay(&replay) {}
+
+void AutoPlayDriver::enable() {
+  m_enabled = true;
+  ReportManager::get().dropSegment();
+}
 
 uint32_t AutoPlayDriver::seed() const {
-  return m_session->m_replay.seed;
+  return m_replay->seed;
 }
 
 std::span<Replay::InputType const> AutoPlayDriver::inputsAt(uint32_t frame) const {
-  auto& replay = m_session->m_replay;
+  auto const& replay = *m_replay;
 
   auto first = std::lower_bound(replay.inputs.begin(), replay.inputs.end(), frame,
     [](auto const& input, uint32_t target) { return input.frame < target; });

@@ -39,8 +39,8 @@
   "tags": ["gameplay", "utility", "online"],
   "resources": {
     "sprites": [
-      "resources/clapper.png",
       "resources/ghost_badge.png",
+      "resources/trail_badge.png",
       "resources/play_badge.png",
       "resources/clapper_example.png"
     ]

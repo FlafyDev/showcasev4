@@ -2,17 +2,14 @@
 
 **Share, discover, and play replays of any level.**
 
-Interact with the mod through the **Showcase button** added to non-platformer user levels.
+Interact with the mod from **bottom left of the pause menu** added to non-platformer user levels.
 
 ![Clapper Image](flafy.showcase/clapper_example.png)
 
 - Automatically record all your completions (No CBS support)
 - View completions by other players
 - Seek to any % in a level by pressing anywhere on the progress bar
-- COMING SOON: Upload GDR2 replays
-- COMING SOON: View a ghost of successful completions
-- COMING SOON: Click visualization
-- COMING SOON: Render completions in any resolution, FPS, and quality
+- View a ghost and trail of successful completions
 
 #### Disclaimers
 

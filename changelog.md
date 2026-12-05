@@ -1,3 +1,8 @@
+# v4.1.0-beta.1
+
+- Add Ghosts and trails
+- Revamp UI to be in the pause menu
+
 # v4.0.0-beta.5
 
 - Upgrade to Geometry Dash 2.2091, Geode v6.1.0, and Argon v2

@@ -1,6 +1,6 @@
 #include "seeker_driver.hpp"
 
-#include "managers/session.hpp"
+#include "managers/preferences.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -190,16 +190,15 @@ class ProgressBarTouchLayer : public CCLayer {
   bool m_valid = false;
 };
 
-SeekerDriver::SeekerDriver(ReplaySession* session, bool enabled)
-  : m_session(session), m_enabled(enabled) {}
+SeekerDriver::SeekerDriver(PlayLayer* playLayer, AutoPlayDriver& autoPlay)
+  : m_playLayer(playLayer), m_autoPlay(&autoPlay) {}
 
 SeekerDriver::~SeekerDriver() {
   terminateSeek();
 }
 
 void SeekerDriver::onPlayLayerPause(PauseLayer* pauseLayer) {
-  if (!m_enabled) return;
-  if (auto* touchLayer = ProgressBarTouchLayer::create(this, pauseLayer, m_session->m_playLayer)) {
+  if (auto* touchLayer = ProgressBarTouchLayer::create(this, pauseLayer, m_playLayer)) {
     touchLayer->setID("progress-seek-touch-layer"_spr);
     pauseLayer->addChild(touchLayer, std::numeric_limits<int>::max());
     touchLayer->raiseProgressBar();
@@ -207,8 +206,7 @@ void SeekerDriver::onPlayLayerPause(PauseLayer* pauseLayer) {
 }
 
 bool SeekerDriver::reachedSeekingTarget() const {
-  return m_seeking && !m_targetCaptured &&
-         m_session->m_playLayer->getCurrentPercent() >= m_targetPercent;
+  return m_seeking && !m_targetCaptured && m_playLayer->getCurrentPercent() >= m_targetPercent;
 }
 
 bool SeekerDriver::seeking() const {
@@ -228,6 +226,8 @@ void SeekerDriver::terminateSeek() {
   }
   m_seeking = false;
   m_targetCaptured = false;
+  // Seeking plays the replay to the target; then auto play is what the player chose
+  if (!preferences::autoPlay()) m_autoPlay->disable();
 }
 
 bool SeekerDriver::fastForwarding() const {
@@ -236,9 +236,9 @@ bool SeekerDriver::fastForwarding() const {
 
 void SeekerDriver::startSeek(float targetPercent) {
   terminateSeek();
-  m_session->autoPlay().enable();
+  m_autoPlay->enable();
 
-  auto* playLayer = m_session->m_playLayer;
+  auto* playLayer = m_playLayer;
 
   if (!playLayer->m_isPracticeMode) playLayer->togglePracticeMode(true);
   playLayer->removeAllCheckpoints();
@@ -256,7 +256,7 @@ void SeekerDriver::startSeek(float targetPercent) {
 void SeekerDriver::captureTarget() {
   if (!m_seeking || m_targetCaptured) return;
 
-  auto* playLayer = m_session->m_playLayer;
+  auto* playLayer = m_playLayer;
 
   if (auto* checkpoint = playLayer->createCheckpoint()) {
     playLayer->storeCheckpoint(checkpoint);
@@ -268,18 +268,10 @@ void SeekerDriver::captureTarget() {
 void SeekerDriver::endSeek() {
   if (!m_seeking || !m_targetCaptured) return;
 
-  auto* playLayer = m_session->m_playLayer;
-
-  if (m_overlay) {
-    m_overlay->removeFromParent();
-    m_overlay = nullptr;
-  }
-  m_seeking = false;
-  m_targetCaptured = false;
-  m_session->autoPlay().disable();
-  playLayer->resetLevel();
-  // playLayer->GJBaseGameLayer::handleButton(false, 1, true);
-  // playLayer->GJBaseGameLayer::handleButton(false, 1, false);
+  terminateSeek();
+  m_playLayer->resetLevel();
+  // m_playLayer->GJBaseGameLayer::handleButton(false, 1, true);
+  // m_playLayer->GJBaseGameLayer::handleButton(false, 1, false);
 }
 
 }

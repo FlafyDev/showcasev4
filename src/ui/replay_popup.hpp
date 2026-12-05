@@ -7,35 +7,30 @@
 #include "models/replay.hpp"
 #include "ui/replay_popup_view.hpp"
 
-#include <functional>
 #include <optional>
 
 namespace showcase {
 
 class ReplayPopup final : public geode::Popup {
  public:
-  static ReplayPopup* create(LevelIdentity identity, std::function<void()> play);
+  static ReplayPopup* create(LevelIdentity identity, std::string selectedID);
 
  protected:
-  bool init(LevelIdentity identity, std::function<void()> play);
+  bool init(LevelIdentity identity, std::string selectedID);
 
  private:
   LevelIdentity m_identity;
+  std::string m_selectedID;
   ReplayPopupView* m_view = nullptr;
   std::optional<ReplayViews> m_replayViews;
   std::string m_activeView = "recommended";
-  std::function<void()> m_playLevel;
   geode::async::TaskHolder<geode::Result<ReplayViews>> m_listRequest;
-  geode::async::TaskHolder<geode::Result<>> m_actionRequest;
-  geode::async::TaskHolder<geode::Result<AcceptedReplay>> m_downloadRequest;
-  bool m_loading = false;
+  geode::async::TaskHolder<geode::Result<>> m_voteRequest;
 
   void selectView(std::string view);
   void fetchViews();
-  void selectReplay(size_t index);
+  void chooseReplay(size_t index);
   void voteReplay(size_t index, int vote);
-  void playSelected();
-  void playReplay(size_t index);
 };
 
 }

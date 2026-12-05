@@ -5,7 +5,7 @@
 
 namespace showcase {
 
-// Decodes the trajectory binary format; TRJ3
+// Decodes the trajectory binary format: TRJ3
 
 namespace {
 struct Reader {
