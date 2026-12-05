@@ -2,7 +2,7 @@
 
 **Share, discover, and play replays of any level.**
 
-Interact with the mod from **bottom left of the pause menu** added to non-platformer user levels.
+Find Showcase at the bottom left of the pause menu in online classic levels.
 
 ![Clapper Image](flafy.showcase/clapper_example.png)
 
