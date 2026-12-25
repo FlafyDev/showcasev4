@@ -22,9 +22,9 @@ constexpr ccColor4F kLineColor{.3f, 1.f, .35f, 1.f};
 constexpr ccColor4F kLineShadowColor{0.f, 0.f, 0.f, .8f};
 constexpr float kLineRadius = 1.1f;
 constexpr float kLineShadowRadius = 2.6f;
-// Points covered by the trail texture.
 // So a longer trail is drawn at a lower resolution.
-constexpr CCSize kTextureSize{512.f, 256.f};
+constexpr CCSize kTextureSize{2048.f, 1024.f};
+constexpr float kMaxPixelsPerPoint = 4.f;
 constexpr float kPi = std::numbers::pi_v<float>;
 
 float hitboxSize(GameMode mode) {
@@ -53,7 +53,7 @@ void fillSwept(
     [](CCPoint a, CCPoint b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
 
   auto turnsLeft = [](CCPoint a, CCPoint b, CCPoint c) {
-    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0.f;
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > .01f;
   };
 
   std::vector<CCPoint> hull;
@@ -89,13 +89,8 @@ GhostTrail* GhostTrail::create(Trajectory const& trajectory, Replay const& repla
 }
 
 bool GhostTrail::init(Trajectory const& trajectory, Replay const& replay, bool twoPlayer) {
-  m_texture = CCRenderTexture::create(kTextureSize.width, kTextureSize.height);
-  if (!CCNode::init() || !m_texture) return false;
+  if (!CCNode::init() || !createTexture()) return false;
   m_trajectory = &trajectory;
-
-  m_texture->getSprite()->getTexture()->setAntiAliasTexParameters();
-  m_texture->getSprite()->setBlendFunc({GL_ONE, GL_ONE_MINUS_SRC_ALPHA});
-  addChild(m_texture);
 
   m_shape = CCDrawNode::create();
   m_shape->setBlendFunc({GL_ONE, GL_ZERO});
@@ -118,7 +113,22 @@ bool GhostTrail::init(Trajectory const& trajectory, Replay const& replay, bool t
   return true;
 }
 
+bool GhostTrail::createTexture() {
+  if (m_texture) m_texture->removeFromParent();
+
+  auto size = kTextureSize / CC_CONTENT_SCALE_FACTOR();
+  m_texture = CCRenderTexture::create(size.width, size.height);
+  if (!m_texture) return false;
+
+  m_texture->getSprite()->getTexture()->setAntiAliasTexParameters();
+  m_texture->getSprite()->setBlendFunc({GL_ONE, GL_ONE_MINUS_SRC_ALPHA});
+  addChild(m_texture);
+  return true;
+}
+
 void GhostTrail::show(size_t from, size_t to) {
+  if ((!m_texture || !m_texture->m_uFBO) && !createTexture()) return;
+
   auto const& samples = m_trajectory->samples;
 
   auto fade = [&](size_t index) {
@@ -189,15 +199,16 @@ void GhostTrail::show(size_t from, size_t to) {
   // point p (world point) is drawn at (p - origin) * scale in the texture, which is shown at
   // 1/scale
   CCPoint origin{minX, minY};
-  auto scale =
-    std::min({1.f, kTextureSize.width / (maxX - minX), kTextureSize.height / (maxY - minY)});
+  auto size = kTextureSize / CC_CONTENT_SCALE_FACTOR();
+  auto scale = std::min({kMaxPixelsPerPoint / CC_CONTENT_SCALE_FACTOR(), size.width / (maxX - minX),
+    size.height / (maxY - minY)});
   m_shape->setScale(scale);
   m_shape->setPosition(-origin * scale);
   m_texture->beginWithClear(0.f, 0.f, 0.f, 0.f);
   m_shape->visit();
   m_texture->end();
   m_texture->setScale(1.f / scale);
-  m_texture->setPosition(origin + CCPoint(kTextureSize) / (2.f * scale));
+  m_texture->setPosition(origin + CCPoint(size) / (2.f * scale));
 }
 
 }

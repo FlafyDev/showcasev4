@@ -19,6 +19,7 @@ class GhostTrail : public cocos2d::CCNode {
 
  private:
   bool init(Trajectory const& trajectory, Replay const& replay, bool twoPlayer);
+  bool createTexture();
 
   Trajectory const* m_trajectory = nullptr;
   // Jump held per player and sample
