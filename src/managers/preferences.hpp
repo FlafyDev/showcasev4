@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Geode/Geode.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -18,8 +20,18 @@ void setGhostLead(uint32_t ticks);
 uint32_t trailLead();
 void setTrailLead(uint32_t ticks);
 
+bool botTrailVisible();
+void setBotTrailVisible(bool visible);
+
 std::optional<std::string> chosenReplay(std::string const& levelHash);
 void setChosenReplay(std::string const& levelHash, std::string const& replayID);
+
+bool botDisclaimerAccepted();
+void acceptBotDisclaimer();
+
+geode::Result<> saveBotReplay(GJGameLevel* level, geode::ByteVector const& replay);
+bool hasBotReplay(GJGameLevel* level);
+geode::Result<> deleteBotReplay(GJGameLevel* level);
 
 }
 

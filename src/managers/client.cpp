@@ -6,9 +6,27 @@
 
 #include <Geode/utils/base64.hpp>
 
+#include <algorithm>
+#include <span>
+#include <utility>
+
 using namespace geode::prelude;
 
 namespace showcase {
+
+namespace {
+using Bytes = std::span<uint8_t const>;
+
+// <part1_length:4><part1><part2>
+Result<std::pair<Bytes, Bytes>> splitLengthPrefixed(Bytes bytes) {
+  if (bytes.size() < 4) return Err("Invalid server response");
+
+  size_t length = bytes[0] | bytes[1] << 8 | bytes[2] << 16 | size_t(bytes[3]) << 24;
+  if (bytes.size() - 4 < length) return Err("Invalid server response");
+
+  return Ok(std::pair{bytes.subspan(4, length), bytes.subspan(4 + length)});
+}
+}
 
 Client& Client::get() {
   static Client instance;
@@ -64,19 +82,15 @@ Result<AcceptedReplay> Client::parseReplay(web::WebResponse const& response) {
 
   // GDR2 length (u32 little-endian), GDR2, then TRJ3 when the replay has a trajectory.
   auto data = response.data();
-  std::span<uint8_t const> bytes = data;
-  if (bytes.size() < 4) return Err("Invalid server response");
+  GEODE_UNWRAP_INTO(auto parts, splitLengthPrefixed(data));
 
-  size_t length = bytes[0] | bytes[1] << 8 | bytes[2] << 16 | size_t(bytes[3]) << 24;
-  if (bytes.size() - 4 < length) return Err("Invalid server response");
-
-  auto replay = gdr2Decode(bytes.subspan(4, length));
+  auto replay = gdr2Decode(parts.first);
   if (replay.isErr()) return Err(replay.unwrapErr());
 
   AcceptedReplay accepted{std::move(replay).unwrap()};
 
-  if (auto rest = bytes.subspan(4 + length); !rest.empty()) {
-    auto trajectory = trajectoryDecode(rest);
+  if (!parts.second.empty()) {
+    auto trajectory = trajectoryDecode(parts.second);
     if (trajectory.isOk())
       accepted.trajectory = std::move(trajectory).unwrap();
     else
@@ -171,6 +185,42 @@ Result<ReplayViews> Client::parseReplayList(web::WebResponse const& response) {
   });
 }
 
+Result<BotRequestStatus> Client::parseBotRequest(web::WebResponse const& response) {
+  if (auto status = expectSuccess(response); status.isErr()) return Err(status.unwrapErr());
+
+  auto data = response.data();
+  GEODE_UNWRAP_INTO(auto parts, splitLengthPrefixed(data));
+  GEODE_UNWRAP_INTO(auto json, matjson::parse(std::string(parts.first.begin(), parts.first.end())));
+
+  BotRequestStatus request{
+    .queuePosition = json["position"].as<int>().unwrapOrDefault(),
+    .queueLength = json["queue_length"].as<int>().unwrapOrDefault(),
+    .bestTick = json["best_tick"].as<int>().unwrapOrDefault(),
+    .failedReason = json["failed_reason"].asString().unwrapOrDefault(),
+    .replay = ByteVector(parts.second.begin(), parts.second.end()),
+  };
+
+  auto limit = json["limit_seconds"].as<int>().unwrapOrDefault();
+  auto elapsed = json["elapsed_seconds"].asDouble().unwrapOrDefault();
+  request.secondsLeft = std::max(0, limit - static_cast<int>(elapsed));
+
+  auto state = json["state"].asString().unwrapOrDefault();
+  if (state == "queued")
+    request.state = BotRequestStatusState::Queued;
+  else if (state == "running")
+    request.state = BotRequestStatusState::Running;
+  else if (state == "stopping")
+    request.state = BotRequestStatusState::Stopping;
+  else if (state == "done")
+    request.state = BotRequestStatusState::Done;
+  else if (state == "failed")
+    request.state = BotRequestStatusState::Failed;
+  else
+    return Err("Invalid server response");
+
+  return Ok(std::move(request));
+}
+
 arc::Future<Result<bool>> Client::observe(LevelIdentity level) {
   GEODE_CO_UNWRAP_INTO(
     auto response, co_await send(Auth::Required, "POST", "/v4/levels/observe", [&](auto& request) {
@@ -251,6 +301,39 @@ arc::Future<Result<>> Client::crashReport(std::string revision, std::string log)
     auto response, co_await send(Auth::None, "POST", "/v4/crash-reports", [&](auto& request) {
       request.bodyJSON(matjson::makeObject({{"mod_revision", revision}, {"log", log}}));
     }));
+  co_return expectSuccess(response);
+}
+
+arc::Future<Result<BotRequestStatus>> Client::startBotRequest(std::string encodedLevel) {
+  auto result = co_await send(Auth::Required, "PUT", "/v4/bot/request", [&](auto& request) {
+    request.bodyString(encodedLevel);
+    request.timeout(asp::Duration::fromSecs(120));  // big levels may be uploaded
+  });
+  GEODE_CO_UNWRAP_INTO(auto response, std::move(result));
+  if (response.code() == 503) co_return Err("GDX's queue is full, try again later");
+  if (response.code() == 429) co_return Err("You've used all your GDX runs for now");
+
+  co_return parseBotRequest(response);
+}
+
+arc::Future<Result<BotRequestStatus>> Client::botRequestStatus(int bestTick) {
+  auto result = co_await send(Auth::Required, "GET", "/v4/bot/request",
+    [&](auto& request) { request.param("best_tick", bestTick); });
+  GEODE_CO_UNWRAP_INTO(auto response, std::move(result));
+  if (response.code() == 404) {
+    co_return Ok(BotRequestStatus{
+      .state = BotRequestStatusState::Failed,
+      .failedReason = "GDX request failed",
+    });
+  }
+
+  co_return parseBotRequest(response);
+}
+
+arc::Future<Result<>> Client::stopBotRequest() {
+  auto result = co_await send(Auth::Required, "POST", "/v4/bot/request/stop");
+  GEODE_CO_UNWRAP_INTO(auto response, std::move(result));
+
   co_return expectSuccess(response);
 }
 

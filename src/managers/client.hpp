@@ -3,6 +3,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/utils/web.hpp>
 
+#include "models/bot.hpp"
 #include "models/level.hpp"
 #include "models/replay.hpp"
 #include "models/report.hpp"
@@ -27,6 +28,9 @@ class Client {
   arc::Future<geode::Result<>> vote(std::string hash, std::string replayID, int value);
   arc::Future<geode::Result<>> report(Report report);
   arc::Future<geode::Result<>> crashReport(std::string revision, std::string log);
+  arc::Future<geode::Result<BotRequestStatus>> startBotRequest(std::string encodedLevel);
+  arc::Future<geode::Result<BotRequestStatus>> botRequestStatus(int bestTick);
+  arc::Future<geode::Result<>> stopBotRequest();
 
  private:
   Client() = default;
@@ -43,6 +47,8 @@ class Client {
   static geode::Result<AcceptedReplay> parseReplay(geode::utils::web::WebResponse const& response);
   static geode::Result<ReplayViews> parseReplayList(geode::utils::web::WebResponse const& response);
   static geode::Result<std::vector<ReplaySummary>> parseReplayArray(matjson::Value const& json);
+  static geode::Result<BotRequestStatus> parseBotRequest(
+    geode::utils::web::WebResponse const& response);
 };
 
 }
