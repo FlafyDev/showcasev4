@@ -1,3 +1,8 @@
+# 4.2.0-beta.1
+
+- Add GDX 5.0, a bot that plays your levels in the editor
+- Fix trail on mobile: rendered in low quality and rendering stopped when pausing the app
+
 # v4.1.0-beta.1
 
 - Add Ghosts and trails

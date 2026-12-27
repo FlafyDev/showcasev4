@@ -18,3 +18,4 @@ Find Showcase at the bottom left of the pause menu in online classic levels.
 - Non-practice, non-platformer user level completions are uploaded to Showcase (can opt out)
 - Records where attempts begin and end and how they ended (can opt out)
 - Crash logs related to Showcase are reported (can opt out)
+- Levels you run GDX on are uploaded to Showcase's servers, and deleted afterwards
