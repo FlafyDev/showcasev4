@@ -9,6 +9,7 @@
 #include "models/report.hpp"
 
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,8 @@ class Client {
   arc::Future<geode::Result<BotRequestStatus>> startBotRequest(std::string encodedLevel);
   arc::Future<geode::Result<BotRequestStatus>> botRequestStatus(int bestTick);
   arc::Future<geode::Result<>> stopBotRequest();
+
+  static geode::Result<AcceptedReplay> decodeReplay(std::span<uint8_t const> data);
 
  private:
   Client() = default;

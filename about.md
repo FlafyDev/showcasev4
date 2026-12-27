@@ -10,7 +10,7 @@ Find Showcase at the bottom left of the pause menu in online classic levels.
 - View completions by other players
 - Seek to any % in a level by pressing anywhere on the progress bar
 - View a ghost and trail of successful completions
-- GDX solver: Let a bot play your level from the editor
+- GDX 5.0 solver: Let a bot play your level from the editor
 
 #### Disclaimers
 

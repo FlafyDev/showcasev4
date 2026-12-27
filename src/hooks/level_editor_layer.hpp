@@ -5,6 +5,8 @@
 #include <Geode/ui/BoxedLabel.hpp>
 
 #include "models/bot.hpp"
+#include "models/replay.hpp"
+#include "ui/ghost_trail.hpp"
 
 #include <optional>
 #include <string>
@@ -17,6 +19,9 @@ class $modify(ShowcaseEditorLayer, LevelEditorLayer) {
     CCMenuItemSpriteExtra* botButtonUI = nullptr;
     bool buttonLoading = false;
     geode::BoxedLabel* botStatusUI = nullptr;
+    std::optional<AcceptedReplay> botReplay;
+    GhostTrail* botTrail = nullptr;
+    cocos2d::CCRect lastBotTrailView;
     geode::async::TaskHolder<geode::Result<BotRequestStatus>> startTask;
     geode::async::TaskHolder<geode::Result<BotRequestStatus>> pollTask;
   };
@@ -38,6 +43,10 @@ class $modify(ShowcaseEditorLayer, LevelEditorLayer) {
   void showBotStatus(std::string const& text);
   void clearBotStatus(float);
   void updateBotButton();
+
+  void showBotReplay(geode::ByteVector const& data);
+  void clearBotReplay();
+  void updateBotTrailRender(float);
 };
 
 }

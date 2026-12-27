@@ -20,6 +20,7 @@ namespace {
 constexpr float kBotPollInterval = 2.f;
 constexpr float kBotStatusLeftoverSeconds = 6.f;
 constexpr float kBotButtonHeight = 24.f;
+constexpr float kBotTrailMargin = 50.f;
 
 CCSprite* botButtonSprite(bool loading) {
   auto col = loading ? CircleBaseColor::Blue : CircleBaseColor::Green;
@@ -57,6 +58,10 @@ bool ShowcaseEditorLayer::init(GJGameLevel* level, bool noUI) {
       }
       playtestMenu->setContentWidth(playtestMenu->getContentWidth() + 160.f);
       playtestMenu->updateLayout();
+    }
+
+    if (auto data = preferences::getBotReplay(m_level); data.isOk()) {
+      showBotReplay(data.unwrap());
     }
   }
 
@@ -198,6 +203,7 @@ void ShowcaseEditorLayer::handleBotRequestStatus(BotRequestStatus request) {
   if (!request.replay.empty()) {
     auto saved = preferences::saveBotReplay(m_level, request.replay);
     if (saved.isErr()) log::warn("Bot replay was not saved: {}", saved.unwrapErr());
+    showBotReplay(request.replay);
   }
 
   m_fields->request = request;
@@ -241,6 +247,51 @@ void ShowcaseEditorLayer::updateBotButton() {
     m_fields->buttonLoading = loading;
     m_fields->botButtonUI->setSprite(botButtonSprite(loading));
   }
+}
+
+void ShowcaseEditorLayer::showBotReplay(ByteVector const& data) {
+  clearBotReplay();
+
+  auto replay = Client::decodeReplay(data);
+  if (replay.isErr() || !replay.unwrap().trajectory) {
+    log::warn("Bot replay has no trail");
+    return;
+  }
+  m_fields->botReplay = std::move(replay).unwrap();
+
+  auto* trail = GhostTrail::create(*m_fields->botReplay->trajectory, m_fields->botReplay->replay,
+    m_levelSettings->m_twoPlayerMode);
+  if (!trail) return;
+  trail->setID("bot-trail"_spr);
+  m_player1->getParent()->addChild(trail, m_player1->getZOrder() - 2);
+  m_fields->botTrail = trail;
+  m_fields->lastBotTrailView = {};
+  schedule(schedule_selector(ShowcaseEditorLayer::updateBotTrailRender));
+}
+
+void ShowcaseEditorLayer::clearBotReplay() {
+  unschedule(schedule_selector(ShowcaseEditorLayer::updateBotTrailRender));
+  if (m_fields->botTrail) m_fields->botTrail->removeFromParent();
+  m_fields->botTrail = nullptr;
+  m_fields->botReplay.reset();
+}
+
+void ShowcaseEditorLayer::updateBotTrailRender(float) {
+  auto visible = preferences::botTrailVisible();
+  m_fields->botTrail->setVisible(visible);
+  if (!visible) return;
+
+  // draw on just a bit more than the screen's size so that we dont see the fade in/out
+  auto bottomLeft = m_objectLayer->convertToNodeSpace({0.f, 0.f});
+  auto topRight = m_objectLayer->convertToNodeSpace(CCDirector::get()->getWinSize());
+  CCRect view{bottomLeft.x - kBotTrailMargin, bottomLeft.y - kBotTrailMargin,
+    topRight.x - bottomLeft.x + kBotTrailMargin * 2.f,
+    topRight.y - bottomLeft.y + kBotTrailMargin * 2.f};
+  if (view == m_fields->lastBotTrailView) return;
+  m_fields->lastBotTrailView = view;
+
+  auto step = std::max(1.f, 1.f / m_objectLayer->getScale());
+  m_fields->botTrail->show(0, m_fields->botReplay->trajectory->samples.size() - 1, view, step);
 }
 
 // need to update the playtest menu so that the bot btn updates its position

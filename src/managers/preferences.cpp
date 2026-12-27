@@ -77,6 +77,10 @@ Result<> saveBotReplay(GJGameLevel* level, ByteVector const& replay) {
   return file::writeBinary(filepath, replay);
 }
 
+Result<ByteVector> getBotReplay(GJGameLevel* level) {
+  return file::readBinary(botReplayPath(level));
+}
+
 bool hasBotReplay(GJGameLevel* level) {
   return botReplayPath(level).exists();
 }

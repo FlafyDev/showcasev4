@@ -126,7 +126,7 @@ bool GhostTrail::createTexture() {
   return true;
 }
 
-void GhostTrail::show(size_t from, size_t to) {
+void GhostTrail::show(size_t from, size_t to, std::optional<CCRect> view, size_t step) {
   if ((!m_texture || !m_texture->m_uFBO) && !createTexture()) return;
 
   auto const& samples = m_trajectory->samples;
@@ -148,13 +148,15 @@ void GhostTrail::show(size_t from, size_t to) {
     auto stateAt = [&](size_t index) -> PlayerState const* {
       auto const& sample = samples[index];
       auto const* state = player ? (sample.player2 ? &*sample.player2 : nullptr) : &sample.player1;
-      return state && state->visible ? state : nullptr;
+      if (!state || !state->visible) return nullptr;
+      if (view && !view->containsPoint({state->x, state->y})) return nullptr;
+      return state;
     };
 
-    for (size_t index = from; index <= to; ++index) {
+    for (size_t index = from; index <= to; index += step) {
       auto const* state = stateAt(index);
       if (!state) continue;
-      auto const* previous = index > from ? stateAt(index - 1) : nullptr;
+      auto const* previous = index > from ? stateAt(index - step) : nullptr;
       CCPoint position{state->x, state->y};
       auto start = previous ? CCPoint{previous->x, previous->y} : position;
       auto half = hitboxSize(state->mode) * state->vehicleSize / 2.f;

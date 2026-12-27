@@ -80,8 +80,12 @@ Result<bool> Client::parseObserve(web::WebResponse const& response) {
 Result<AcceptedReplay> Client::parseReplay(web::WebResponse const& response) {
   if (auto status = expectSuccess(response); status.isErr()) return Err(status.unwrapErr());
 
-  // GDR2 length (u32 little-endian), GDR2, then TRJ3 when the replay has a trajectory.
   auto data = response.data();
+  return decodeReplay(data);
+}
+
+Result<AcceptedReplay> Client::decodeReplay(Bytes data) {
+  // GDR2 length (u32 little-endian), GDR2, then TRJ3 when the replay has a trajectory.
   GEODE_UNWRAP_INTO(auto parts, splitLengthPrefixed(data));
 
   auto replay = gdr2Decode(parts.first);

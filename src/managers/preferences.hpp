@@ -30,6 +30,7 @@ bool botDisclaimerAccepted();
 void acceptBotDisclaimer();
 
 geode::Result<> saveBotReplay(GJGameLevel* level, geode::ByteVector const& replay);
+geode::Result<geode::ByteVector> getBotReplay(GJGameLevel* level);
 bool hasBotReplay(GJGameLevel* level);
 geode::Result<> deleteBotReplay(GJGameLevel* level);
 

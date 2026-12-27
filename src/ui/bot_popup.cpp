@@ -56,6 +56,7 @@ void BotPopup::onDelete(CCObject*) {
     if (res.isErr()) {
       log::warn("GDX replay deletion failed: {}", res.unwrapErr());
     } else {
+      editor->clearBotReplay();
       onClose(nullptr);
     }
   }
