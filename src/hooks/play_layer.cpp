@@ -193,7 +193,27 @@ bool ShowcasePlayLayer::init(GJGameLevel* level, bool dontCreateObjects) {
     }
   }
 
+  if (m_level->m_levelType == GJLevelType::Editor && !m_isPlatformer) {
+    loadBotReplay();
+  }
+
   return true;
+}
+
+void ShowcasePlayLayer::loadBotReplay() {
+  auto data = preferences::getBotReplay(m_level);
+  if (data.isErr()) return;
+
+  auto replay = Client::decodeReplay(data.unwrap());
+  if (replay.isErr() || !replay.unwrap().trajectory) return;
+
+  // do not use the replay if the player doesn't start at the same place (up to 15 units err)
+  // this is because gdx can start from a startpos.. or the start position of the player may have
+  // changed
+  auto const& start = replay.unwrap().trajectory->samples.front().player1;
+  if (m_player1->getPosition().getDistance({start.x, start.y}) > 15.f) return;
+
+  m_fields->menu = std::make_unique<ShowcaseMenu>(this, std::move(replay).unwrap());
 }
 
 // Kind of broken way to turn on practice mode on start, but IDK other way

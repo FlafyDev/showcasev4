@@ -15,6 +15,7 @@ struct ShowcasePlayLayer;
 class ShowcaseMenu {
  public:
   ShowcaseMenu(ShowcasePlayLayer* level, LevelIdentity identity);
+  ShowcaseMenu(ShowcasePlayLayer* level, AcceptedReplay botReplay);
   ShowcaseMenu(ShowcaseMenu const&) = delete;
   ShowcaseMenu& operator=(ShowcaseMenu const&) = delete;
 
@@ -42,6 +43,7 @@ class ShowcaseMenu {
   void cycleTrailLead();
 
  private:
+  void attach(AcceptedReplay replay);
   void showGhost();
 
   ShowcasePlayLayer* m_level;

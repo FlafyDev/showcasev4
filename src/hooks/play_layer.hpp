@@ -48,6 +48,7 @@ class $modify(ShowcasePlayLayer, PlayLayer) {
   void onQuit();
 
   void detachReplay();
+  void loadBotReplay();
   void startPendingAutoPlay();
 };
 

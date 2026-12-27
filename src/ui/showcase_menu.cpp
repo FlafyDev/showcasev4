@@ -33,6 +33,11 @@ ShowcaseMenu::ShowcaseMenu(ShowcasePlayLayer* level, LevelIdentity identity)
   refresh();
 }
 
+ShowcaseMenu::ShowcaseMenu(ShowcasePlayLayer* level, AcceptedReplay botReplay)
+  : m_level(level), m_selected(ReplaySummary{.hasTrajectory = true}) {
+  attach(std::move(botReplay));
+}
+
 ShowcaseMenu* ShowcaseMenu::get() {
   auto* level = ShowcasePlayLayer::current();
   return level ? level->menu() : nullptr;
@@ -81,12 +86,16 @@ void ShowcaseMenu::select(ReplaySummary const& replay) {
         return;
       }
 
-      m_level->attachReplay(std::move(result).unwrap());
-      showGhost();
-      // A new replay plays from the beginning
-      if (preferences::autoPlay()) m_level->setAutoPlay(true);
-      ++m_revision;
+      attach(std::move(result).unwrap());
     });
+}
+
+void ShowcaseMenu::attach(AcceptedReplay replay) {
+  m_level->attachReplay(std::move(replay));
+  showGhost();
+  // A new replay plays from the beginning
+  if (preferences::autoPlay()) m_level->setAutoPlay(true);
+  ++m_revision;
 }
 
 void ShowcaseMenu::setAutoPlay(bool enabled) {

@@ -166,12 +166,14 @@ void PauseControls::rebuild(ShowcaseMenu& menu) {
     x += kToggleSize + kToggleGap;
   }
 
-  auto* card = CCMenuItemSpriteExtra::create(
-    replayCard(menu.identity().hash, *replay), this, menu_selector(PauseControls::onReplay));
-  card->setID("replay-card"_spr);
-  card->setPosition(
-    {x - kToggleSize / 2.f - kToggleGap + 8.f + card->getContentWidth() / 2.f, m_origin.y + 25.f});
-  m_menu->addChild(card);
+  if (!replay->id.empty()) {
+    auto* card = CCMenuItemSpriteExtra::create(
+      replayCard(menu.identity().hash, *replay), this, menu_selector(PauseControls::onReplay));
+    card->setID("replay-card"_spr);
+    card->setPosition(
+      {x - kToggleSize / 2.f - kToggleGap + 8.f + card->getContentWidth() / 2.f, m_origin.y + 25.f});
+    m_menu->addChild(card);
+  }
 }
 
 void PauseControls::onToggle(CCObject* sender) {
