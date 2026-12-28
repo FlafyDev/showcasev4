@@ -186,6 +186,12 @@ bool ShowcasePlayLayer::init(GJGameLevel* level, bool dontCreateObjects) {
 
   if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
+  return true;
+}
+
+void ShowcasePlayLayer::setupHasCompleted() {
+  PlayLayer::setupHasCompleted();
+
   // Replays always start at the beginning of a classic online level
   if (isValidLevel(this) && !startsFromStartPos(this)) {
     if (auto identity = getLevelIdentity(m_level); identity.isOk()) {
@@ -196,8 +202,6 @@ bool ShowcasePlayLayer::init(GJGameLevel* level, bool dontCreateObjects) {
   if (m_level->m_levelType == GJLevelType::Editor && !m_isPlatformer) {
     loadBotReplay();
   }
-
-  return true;
 }
 
 void ShowcasePlayLayer::loadBotReplay() {

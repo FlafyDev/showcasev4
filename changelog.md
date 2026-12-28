@@ -1,3 +1,7 @@
+# 4.2.0-beta.2
+
+- Fix crash with PCP (#4)
+
 # 4.2.0-beta.1
 
 - Add GDX 5.0, a bot that plays your levels in the editor

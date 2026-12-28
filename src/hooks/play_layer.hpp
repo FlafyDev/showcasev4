@@ -38,6 +38,7 @@ class $modify(ShowcasePlayLayer, PlayLayer) {
   bool shouldReport();
 
   bool init(GJGameLevel* level, bool dontCreateObjects);
+  void setupHasCompleted();
   void onEnterTransitionDidFinish();
   void togglePracticeMode(bool enabled);
   void destroyPlayer(PlayerObject* player, GameObject* object);
